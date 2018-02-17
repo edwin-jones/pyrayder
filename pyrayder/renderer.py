@@ -372,6 +372,9 @@ class Renderer:
             sprite_size = int(settings.SCREEN_HEIGHT /
                               self._avoid_zero(distance))
 
+            #move x start half sprite width to left as currently it points at the CENTER not the LEFT SIDE of sprite.
+            sprite_x_start = sprite_x_start - (sprite_size / 2)
+
             sprite_draw_start = settings.HALF_SCREEN_HEIGHT - \
                 (sprite_size / 2)
 
