@@ -10,6 +10,7 @@ import colors
 import os
 import math
 import asset_loader
+import constants
 
 
 class Renderer:
@@ -344,11 +345,9 @@ class Renderer:
 
             #if (angle_between_sprite_and_player < 0):
                 #angle_between_sprite_and_player += full_circle  # Make sure its in proper range
-
-            fov = 66 / 57.2958  # FOV in radians
-
+            
             #calculate what angle one column of pixels on screen represents
-            radians_per_stripe = fov / settings.SCREEN_WIDTH
+            radians_per_stripe = settings.FOV / settings.SCREEN_WIDTH
 
             # find the sprite horizontal center by converting the angle into a distance in pixels from the center of screen.
             angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
@@ -399,19 +398,19 @@ class Renderer:
 
         #calculate how much of the sky texture should be on screen
         # based on how much the current FOV
-        view_portion = settings.FOV_IN_DEGREES / 360
+        view_portion = settings.FOV / constants.FULL_CIRCLE_IN_RADIANS
 
         width_on_screen = sky_texture.get_width() * view_portion
 
-        width_on_screen = width_on_screen * (180 / settings.FOV_IN_DEGREES)
+        width_on_screen = width_on_screen * (constants.HALF_CIRCLE_IN_RADIANS / settings.FOV)
 
         #avoid a divide by zero
         player_rotation_in_degrees = max(player.get_rotation_degrees(), 1)
 
+        #  use degrees here to avoid a negative value (player radian rotation can be negative)
         portion = player_rotation_in_degrees / 360
 
         x_start_pos = portion * width_on_screen
-        x_end_pos = x_start_pos + width_on_screen
 
         # get the part of the image we want to draw from the texture
         image_location = pygame.Rect(
