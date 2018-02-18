@@ -32,6 +32,7 @@ MAP = tuple(zip(*MAP[::-1]))
 SCREEN_WIDTH = 640
 SCREEN_HEIGHT = 480
 HALF_SCREEN_HEIGHT = SCREEN_HEIGHT / 2
+HALF_SCREEN_WIDTH = SCREEN_WIDTH / 2
 
 ROTATION_SPEED = 2.5  # rotation speed is defined degrees per frame
 MOVE_SPEED = 0.05  # move speed is defined as squares per frame.

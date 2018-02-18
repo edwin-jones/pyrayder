@@ -343,7 +343,8 @@ class Renderer:
             quarter_circle = math.pi * 0.5
 
             # Find angle between player and sprite
-            # we do this b
+            # we do this by finding the angle between the sprite and player position,
+            # THEN subtracting the player's current rotation from that.
             angle_between_sprite_and_player = math.atan2(
                 distance_vector.y, distance_vector.x) - player_rotation
 
@@ -353,36 +354,22 @@ class Renderer:
             fov = 66 / 57.2958  # FOV in radians
             half_fov = fov / 2
 
+            #calculate what angle one column of pixels on screen represents
             radians_per_stripe = fov / settings.SCREEN_WIDTH
 
             # ignore sprite centers that aren't at an acute angle to the player
             if abs(angle_between_sprite_and_player) > quarter_circle:
                 continue
 
-            xx = (settings.SCREEN_WIDTH /2) - angle_between_sprite_and_player / radians_per_stripe
-
-            # Wrap things around if needed
-            # find angle of ray that generates leftmost column of the sprite
-            angle_between_player_and_left_side_of_sprite = player_rotation - \
-                angle_between_sprite_and_player + half_fov
-
-            if (angle_between_sprite_and_player > three_quarter_circle and player_rotation < half_cicle):
-                angle_between_player_and_left_side_of_sprite = player_rotation + half_fov - \
-                    angle_between_sprite_and_player + full_circle
-
-            if (player_rotation > three_quarter_circle and angle_between_sprite_and_player < half_cicle):
-                angle_between_player_and_left_side_of_sprite = player_rotation + half_fov - \
-                    angle_between_sprite_and_player - full_circle
-
-            # Compute the screen x coordinate
-            thing = angle_between_player_and_left_side_of_sprite * settings.SCREEN_WIDTH
-            sprite_x_center = thing / fov
+            # find the sprite horizontal center by converting the angle into a distance in pixels from the center of screen.
+            angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
+            sprite_x_center = settings.HALF_SCREEN_WIDTH - angle_between_sprite_and_player_in_pixels
 
             sprite_size = int(settings.SCREEN_HEIGHT /
                               self._avoid_zero(distance))
 
             #find the x position of the leftmost part of the sprite.
-            sprite_leftmost_col_x = xx - (sprite_size / 2)
+            sprite_leftmost_col_x = sprite_x_center - (sprite_size / 2)
 
             sprite_draw_start = settings.HALF_SCREEN_HEIGHT - \
                 (sprite_size / 2)
