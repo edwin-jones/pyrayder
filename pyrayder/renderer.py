@@ -30,7 +30,7 @@ class Renderer:
         self.SPRITE_TEXTURES = asset_loader.get_textures(
             sprite_texture_folder_path)
 
-        self._wall_z_buffer = []
+        self._wall_z_buffer = [None]*settings.SCREEN_WIDTH
 
     def _avoid_zero(self, value):
         """use this function to avoid zero if we risk a divide by zero expression."""
@@ -124,8 +124,6 @@ class Renderer:
         return image_slice
 
     def _draw_walls(self, player):
-        # clear z buffer
-        self._wall_z_buffer.clear()
 
         for x in range(0, settings.SCREEN_WIDTH):
 
@@ -299,7 +297,7 @@ class Renderer:
                 x, draw_start, line_height, texture_slice, side)
 
             # add this to z buffer
-            self._wall_z_buffer.append(perceptual_wall_distance)
+            self._wall_z_buffer[x] = (perceptual_wall_distance)
 
     def _draw_sprites(self, player):
         # SPRITE TEST
@@ -359,10 +357,6 @@ class Renderer:
 
             #calculate what angle one column of pixels on screen represents
             radians_per_stripe = fov / settings.SCREEN_WIDTH
-
-            # ignore sprite centers that aren't at an acute angle to the player
-            if abs(angle_between_sprite_and_player) > quarter_circle:
-                continue
 
             # find the sprite horizontal center by converting the angle into a distance in pixels from the center of screen.
             angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
