@@ -343,14 +343,23 @@ class Renderer:
             quarter_circle = math.pi * 0.5
 
             # Find angle between player and sprite
+            # we do this b
             angle_between_sprite_and_player = math.atan2(
-                distance_vector.y, distance_vector.x)
+                distance_vector.y, distance_vector.x) - player_rotation
 
-            if (angle_between_sprite_and_player < 0):
-                angle_between_sprite_and_player += full_circle  # Make sure its in proper range
+            #if (angle_between_sprite_and_player < 0):
+                #angle_between_sprite_and_player += full_circle  # Make sure its in proper range
 
             fov = 66 / 57.2958  # FOV in radians
             half_fov = fov / 2
+
+            radians_per_stripe = fov / settings.SCREEN_WIDTH
+
+            # ignore sprite centers that aren't at an acute angle to the player
+            if abs(angle_between_sprite_and_player) > quarter_circle:
+                continue
+
+            xx = (settings.SCREEN_WIDTH /2) - angle_between_sprite_and_player / radians_per_stripe
 
             # Wrap things around if needed
             # find angle of ray that generates leftmost column of the sprite
@@ -367,13 +376,13 @@ class Renderer:
 
             # Compute the screen x coordinate
             thing = angle_between_player_and_left_side_of_sprite * settings.SCREEN_WIDTH
-            sprite_x_start = thing / fov
+            sprite_x_center = thing / fov
 
             sprite_size = int(settings.SCREEN_HEIGHT /
                               self._avoid_zero(distance))
 
-            #move x start half sprite width to left as currently it points at the CENTER not the LEFT SIDE of sprite.
-            sprite_x_start = sprite_x_start - (sprite_size / 2)
+            #find the x position of the leftmost part of the sprite.
+            sprite_leftmost_col_x = xx - (sprite_size / 2)
 
             sprite_draw_start = settings.HALF_SCREEN_HEIGHT - \
                 (sprite_size / 2)
@@ -391,7 +400,7 @@ class Renderer:
             for column in range(current_width):
 
                 # check z buffer (clamp index first)
-                x_check = int(sprite_x_start + column)
+                x_check = int(sprite_leftmost_col_x + column)
                 x_check = max(x_check, 0)
                 x_check = min(x_check, settings.SCREEN_WIDTH - 1)
                 if self._wall_z_buffer[x_check] > distance:
@@ -401,7 +410,7 @@ class Renderer:
                     slice = sprite_texture.subsurface(location)
 
                     sprite_image_location = pygame.Rect(
-                        sprite_x_start + column, sprite_draw_start, 0, 0)
+                        sprite_leftmost_col_x + column, sprite_draw_start, 0, 0)
 
                     self.SCREEN.blit(slice, sprite_image_location)
 
