@@ -308,16 +308,16 @@ class Renderer:
             self._wall_z_buffer[x] = (perceptual_wall_distance)
 
 
-    def _draw_sprites(self, player):
-        # SPRITE TEST
-        # get the part of the image we want to draw from the texture
-
+    def _get_sprite_positions(self, player):
         # find all sprites on the map!
         sprite_positions = []
 
         for column in range(len(settings.MAP)):
+
             for y in range(len(settings.MAP[column])):
+
                 value = settings.MAP[column][y]
+                
                 if value > 10 and value < 20:  # ignore non sprite objects
                     sprite_pos = Vector2(column + 0.5, y + 0.5)
                     distance_from_player = abs(
@@ -329,6 +329,37 @@ class Renderer:
         # sort sprite positions so the ones furthest away are drawn first
         sprite_positions.sort(
             key=lambda column: column.distance_from_player, reverse=True)
+
+        return sprite_positions
+
+
+    def _draw_sprite_columns(self, distance_from_player, sprite_draw_start, sprite_texture):
+
+        current_width = sprite_texture.get_width()
+        current_height = sprite_texture.get_height()
+
+        for column in range(current_width):
+
+                # check z buffer (clamp index first)
+                x_check = int(sprite_draw_start.x + column)
+                x_check = max(x_check, 0)
+                x_check = min(x_check, settings.SCREEN_WIDTH - 1)
+                
+                if self._wall_z_buffer[x_check] > distance_from_player:
+
+                    # draw sprite vertical line
+                    location = pygame.Rect(column, 0, 1, current_height)
+                    slice = sprite_texture.subsurface(location)
+
+                    sprite_image_location = (sprite_draw_start.x + column, sprite_draw_start.y)
+
+                    self.SCREEN.blit(slice, sprite_image_location)
+
+
+    def _draw_sprites(self, player):
+
+        # find all sprites on the map!
+        sprite_positions = self._get_sprite_positions(player)
 
         # this is rendering sprites slightly incorrectly due to a fisheye effect
         # because I am taking the full distance of the sprite from the player, not the perpedicular distance
@@ -365,34 +396,18 @@ class Renderer:
             #find the x position of the leftmost part of the sprite.
             sprite_leftmost_col_x = sprite_x_center - (sprite_size / 2)
 
-            sprite_draw_start = settings.HALF_SCREEN_HEIGHT - \
+            sprite_draw_start_y = settings.HALF_SCREEN_HEIGHT - \
                 (sprite_size / 2)
 
             # clamp draw start and draw end - there is no point drawing off the top or bottom of the screen.
             # remember, we draw from top to bottom.
-            sprite_draw_start = max(sprite_draw_start, 0)
+            sprite_draw_start_y = max(sprite_draw_start_y, 0)
 
             sprite_texture = pygame.transform.scale(
                 sprite_texture, (sprite_size, sprite_size))
 
-            current_width = sprite_texture.get_width()
-            current_height = sprite_texture.get_height()
-
-            for column in range(current_width):
-
-                # check z buffer (clamp index first)
-                x_check = int(sprite_leftmost_col_x + column)
-                x_check = max(x_check, 0)
-                x_check = min(x_check, settings.SCREEN_WIDTH - 1)
-                if self._wall_z_buffer[x_check] > distance:
-
-                    # draw sprite vertical line
-                    location = pygame.Rect(column, 0, 1, current_height)
-                    slice = sprite_texture.subsurface(location)
-
-                    sprite_image_location = (sprite_leftmost_col_x + column, sprite_draw_start)
-
-                    self.SCREEN.blit(slice, sprite_image_location)
+            sprite_draw_start = Vector2(sprite_leftmost_col_x, sprite_draw_start_y)
+            self._draw_sprite_columns(distance, sprite_draw_start, sprite_texture)
 
 
     def _draw_sky(self, player):
