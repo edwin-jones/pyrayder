@@ -144,8 +144,7 @@ class Renderer:
             map_y = int(ray_origin.y)
 
             # length of ray from current position to next x or y-side
-            distance_to_side_x = 0
-            distance_to_side_y = 0
+            distance_to_side = Vector2()
 
             # length of ray from one x or y-side to next x or y-side
             # see https://gamedev.stackexchange.com/q/45013 for a better explanation.
@@ -185,8 +184,8 @@ class Renderer:
                 ray_origin.y - map_y) if ray_direction.y < 0 else (map_y + 1 - ray_origin.y)
 
             # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
-            distance_to_side_x = distance_delta_x * x_ratio
-            distance_to_side_y = distance_delta_y * y_ratio
+            distance_to_side.x = distance_delta_x * x_ratio
+            distance_to_side.y = distance_delta_y * y_ratio
 
             hit = False  # was there a wall hit?
             side = Side.LeftOrRight  # was a NS or a EW wall hit?
@@ -195,11 +194,11 @@ class Renderer:
             while not hit:
 
                 # jump to next map square, OR in x-direction, OR in y-direction - whichever is the closest side.
-                if distance_to_side_x < distance_to_side_y:
+                if distance_to_side.x < distance_to_side.y:
 
                     # increase the distance to side x by 1 map unit in x on the direction of this vector.
                     # This means we will go from touching the next left/right side wall the the wall 1 unit after that.
-                    distance_to_side_x += distance_delta_x
+                    distance_to_side.x += distance_delta_x
 
                     # increase the mapX index by 1/-1 depending on direction.
                     map_x += step_x
@@ -210,7 +209,7 @@ class Renderer:
                 else:
                     # increase the distance to side x by 1 map unit in y on the direction of this vector.
                     # This means we will go from touching the next top/bottom side wall the the wall 1 unit after that.
-                    distance_to_side_y += distance_delta_y
+                    distance_to_side.y += distance_delta_y
 
                     # increase the mapY index by 1/-1 depending on direction.
                     map_y += step_y
@@ -337,12 +336,6 @@ class Renderer:
 
             player_rotation = player.get_rotation()
 
-            # precalculate some angles in radians
-            full_circle = math.pi * 2
-            three_quarter_circle = math.pi * 1.5
-            half_cicle = math.pi * 1
-            quarter_circle = math.pi * 0.5
-
             # Find angle between player and sprite
             # we do this by finding the angle between the sprite and player position,
             # THEN subtracting the player's current rotation from that.
@@ -353,7 +346,6 @@ class Renderer:
                 #angle_between_sprite_and_player += full_circle  # Make sure its in proper range
 
             fov = 66 / 57.2958  # FOV in radians
-            half_fov = fov / 2
 
             #calculate what angle one column of pixels on screen represents
             radians_per_stripe = fov / settings.SCREEN_WIDTH
@@ -393,29 +385,28 @@ class Renderer:
                     location = pygame.Rect(column, 0, 1, current_height)
                     slice = sprite_texture.subsurface(location)
 
-                    sprite_image_location = pygame.Rect(
-                        sprite_leftmost_col_x + column, sprite_draw_start, 0, 0)
+                    sprite_image_location = (sprite_leftmost_col_x + column, sprite_draw_start)
 
                     self.SCREEN.blit(slice, sprite_image_location)
 
     def _draw_sky(self, player):
 
-        # TODO CLEAN UP AND COMMENT THIS
+        # load the sky texture
         current_directory = os.path.dirname(os.path.realpath(__file__))
         sky_texture_folder_path = os.path.join(
             current_directory, "assets/textures/skies/sky1.png")
         sky_texture = pygame.image.load(sky_texture_folder_path)
 
-        fov = 66
-        view_portion = fov / 360
+        #calculate how much of the sky texture should be on screen
+        # based on how much the current FOV
+        view_portion = settings.FOV_IN_DEGREES / 360
 
         width_on_screen = sky_texture.get_width() * view_portion
 
-        width_on_screen = width_on_screen * (180 / fov)
+        width_on_screen = width_on_screen * (180 / settings.FOV_IN_DEGREES)
 
-        player_rotation_in_degrees = player.get_rotation_degrees()
-
-        player_rotation_in_degrees = player_rotation_in_degrees if player_rotation_in_degrees > 1 else 1
+        #avoid a divide by zero
+        player_rotation_in_degrees = max(player.get_rotation_degrees(), 1)
 
         portion = player_rotation_in_degrees / 360
 
@@ -425,14 +416,14 @@ class Renderer:
         # get the part of the image we want to draw from the texture
         image_location = pygame.Rect(
             x_start_pos, 0, width_on_screen, sky_texture.get_height())
-        image_slice = sky_texture.subsurface(image_location)
+        sky_texture_slice = sky_texture.subsurface(image_location)
 
-        sky_texture = pygame.transform.scale(
-            image_slice, (int(settings.SCREEN_WIDTH),
+        sky_texture_slice_scaled = pygame.transform.scale(
+            sky_texture_slice, (int(settings.SCREEN_WIDTH),
                           int(settings.HALF_SCREEN_HEIGHT)))
-        sky_location = pygame.Rect(0, 0, 0, 0)
 
-        self.SCREEN.blit(sky_texture, sky_location)
+        #the sky texture scaled slice should be draw from the top left (x = 0, y = 0)
+        self.SCREEN.blit(sky_texture_slice_scaled, (0, 0))
 
     def render(self, player, fps):
         """This method draws everything to the screen"""

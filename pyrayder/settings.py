@@ -2,6 +2,7 @@
 
 import math
 import colors
+import constants
 
 from pygame.math import Vector2
 
@@ -42,8 +43,12 @@ SCREEN_SIZE = (SCREEN_WIDTH, SCREEN_HEIGHT)
 PLAYER_START_POSITION = Vector2(3, 3)
 PLAYER_START_DIRECTION = Vector2(1, 0)
 
-# 66 degree fov. Length 1 would be a 90 degree fov, 0.5 would be 45. Camera plane must be perpendicular to player direction!
+# 66 degree fov. Length 1 would be a 90 degree fov. Camera plane must be perpendicular to player direction!
 PLAYER_START_CAMERA_PLANE = Vector2(0, -0.66)
+
+# store the FOV 
+FOV = math.atan2(PLAYER_START_CAMERA_PLANE.y, PLAYER_START_DIRECTION.length()) * 2
+FOV_IN_DEGREES = FOV * constants.DEGREES_IN_A_RADIAN
 
 WALL_PALETTE = [colors.BLACK, colors.WHITE, colors.RED, colors.GREEN,
                 colors.BLUE, colors.YELLOW, colors.PURPLE, colors.ORANGE]
