@@ -31,7 +31,9 @@ class Renderer:
         self.SPRITE_TEXTURES = asset_loader.get_textures(
             sprite_texture_folder_path)
 
-        self._wall_z_buffer = [None]*settings.SCREEN_WIDTH
+        # init the z buffer to the size of the screen. This is faster than using append() and clear()
+        self._wall_z_buffer = [None] * settings.SCREEN_WIDTH
+
 
     def _avoid_zero(self, value):
         """use this function to avoid zero if we risk a divide by zero expression."""
@@ -40,33 +42,35 @@ class Renderer:
         else:
             return value
 
+
     def _darken(self, surface):
         "This method takes in a surface and drops its brightness in half"
 
         # we create a new rectangle with the same dimensions as the texture
-        dark = pygame.Surface(surface.get_size())
+        darkened_surface = pygame.Surface(surface.get_size())
 
         # we set the brightness of this surface to 128/half (255 is max)
-        dark.set_alpha(128)
+        darkened_surface.set_alpha(128)
 
         # Apply the darken mask to the original surface from its origin (x:0, y:0)
-        surface.blit(dark, (0, 0))
+        surface.blit(darkened_surface, (0, 0))
+
 
     def _draw_ui(self, player, fps):
         if(__debug__):
-            self._draw_debug(player, fps)
+            start_position = Vector2(10, 5)
+            self._draw_debug(player, fps, start_position)
 
-    def _draw_debug_text(self, font, text, x_pos, y_pos):
+
+    def _draw_debug_text(self, font, text, position):
 
         text = font.render(text, True, colors.YELLOW)
 
-        textrect = text.get_rect()
-        textrect.centerx = x_pos
-        textrect.centery = y_pos
+        self.SCREEN.blit(text, (position.x, position.y))
+        position.y = position.y + 35
 
-        self.SCREEN.blit(text, textrect)
 
-    def _draw_debug(self, player, fps):
+    def _draw_debug(self, player, fps, start_position):
         basicfont = pygame.font.SysFont(None, 48)
 
         fps_text = f'fps: {fps}'
@@ -74,14 +78,16 @@ class Renderer:
         player_y_text = f'y: {player.position.y:.2f}'
         player_rotation_text = f'rotation: {player.get_rotation_degrees():.0f}'
 
-        self._draw_debug_text(basicfont, fps_text, 150, 20)
-        self._draw_debug_text(basicfont, player_x_text, 150, 60)
-        self._draw_debug_text(basicfont, player_y_text, 150, 90)
-        self._draw_debug_text(basicfont, player_rotation_text, 150, 120)
+        self._draw_debug_text(basicfont, fps_text, start_position)
+        self._draw_debug_text(basicfont, player_x_text, start_position)
+        self._draw_debug_text(basicfont, player_y_text, start_position)
+        self._draw_debug_text(basicfont, player_rotation_text, start_position)
+
 
     def _draw_floor(self):
         # fill screen with back buffer color and then draw the ceiling/sky.
         self.SCREEN.fill(colors.FLOOR_GRAY)
+
 
     def _draw_wall_line(self, x, start, height, image_slice, side=Side.TopOrBottom):
         # figure out the position and size of the vertical line we want to draw on screen
@@ -95,6 +101,7 @@ class Renderer:
             self._darken(scaled)
 
         self.SCREEN.blit(scaled, scale_rect)
+
 
     def _get_texture_slice(self, ray_direction, wall_x_percentage_across, texture, side):
         # wall x will be somewhere between 0 and 1 (eg, 25% across will be 0.25)
@@ -123,6 +130,7 @@ class Renderer:
         image_slice = texture.subsurface(image_location)
 
         return image_slice
+
 
     def _draw_walls(self, player):
 
@@ -299,6 +307,7 @@ class Renderer:
             # add this to z buffer
             self._wall_z_buffer[x] = (perceptual_wall_distance)
 
+
     def _draw_sprites(self, player):
         # SPRITE TEST
         # get the part of the image we want to draw from the texture
@@ -342,9 +351,6 @@ class Renderer:
             # THEN subtracting the player's current rotation from that.
             angle_between_sprite_and_player = math.atan2(
                 distance_vector.y, distance_vector.x) - player_rotation
-
-            #if (angle_between_sprite_and_player < 0):
-                #angle_between_sprite_and_player += full_circle  # Make sure its in proper range
             
             #calculate what angle one column of pixels on screen represents
             radians_per_stripe = settings.FOV / settings.SCREEN_WIDTH
@@ -388,6 +394,7 @@ class Renderer:
 
                     self.SCREEN.blit(slice, sprite_image_location)
 
+
     def _draw_sky(self, player):
 
         # load the sky texture
@@ -396,33 +403,34 @@ class Renderer:
             current_directory, "assets/textures/skies/sky1.png")
         sky_texture = pygame.image.load(sky_texture_folder_path)
 
-        #calculate how much of the sky texture should be on screen
+        # calculate how much of the sky texture should be on screen
         # based on how much the current FOV
-        view_portion = settings.FOV / constants.FULL_CIRCLE_IN_RADIANS
+        fov_over_circle_ratio = settings.FOV / constants.FULL_CIRCLE_IN_RADIANS
 
-        width_on_screen = sky_texture.get_width() * view_portion
+        sky_texture_window_width = sky_texture.get_width() * fov_over_circle_ratio
 
-        width_on_screen = width_on_screen * (constants.HALF_CIRCLE_IN_RADIANS / settings.FOV)
+        sky_texture_window_width = sky_texture_window_width * (constants.HALF_CIRCLE_IN_RADIANS / settings.FOV)
 
-        #avoid a divide by zero
+        # avoid a divide by zero
         player_rotation_in_degrees = max(player.get_rotation_degrees(), 1)
 
-        #  use degrees here to avoid a negative value (player radian rotation can be negative)
+        # use degrees here to avoid a negative value (player radian rotation can be negative)
         portion = player_rotation_in_degrees / 360
 
-        x_start_pos = portion * width_on_screen
+        x_start_pos = portion * sky_texture_window_width
 
         # get the part of the image we want to draw from the texture
-        image_location = pygame.Rect(
-            x_start_pos, 0, width_on_screen, sky_texture.get_height())
+        image_location = pygame.Rect(x_start_pos, 0, sky_texture_window_width, sky_texture.get_height())
         sky_texture_slice = sky_texture.subsurface(image_location)
 
+        # scale that slice so it will fit the top half of the screen
         sky_texture_slice_scaled = pygame.transform.scale(
             sky_texture_slice, (int(settings.SCREEN_WIDTH),
                           int(settings.HALF_SCREEN_HEIGHT)))
 
         #the sky texture scaled slice should be draw from the top left (x = 0, y = 0)
         self.SCREEN.blit(sky_texture_slice_scaled, (0, 0))
+
 
     def render(self, player, fps):
         """This method draws everything to the screen"""
