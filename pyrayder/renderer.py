@@ -323,6 +323,9 @@ class Renderer:
         sprite_positions.sort(
             key=lambda column: column.distance_from_player, reverse=True)
 
+        # this is rendering sprites slightly incorrectly due to a fisheye effect
+        # because I am taking the full distance of the sprite from the player, not the perpedicular distance
+        # from the camera plane. TODO - Fix this!
         for sprite in sprite_positions:
 
             index = sprite.sprite_index - 11
