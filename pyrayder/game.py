@@ -3,10 +3,11 @@
 # and here https://github.com/Mekire/pygame-raycasting-experiment
 
 import math
-import pygame
-import settings
 
+import pygame
 from pygame.math import Vector2
+
+import settings
 from side import Side
 
 

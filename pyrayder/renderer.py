@@ -1,16 +1,18 @@
 """This module defines the renderer object and related methods"""
 
-from sprite import Sprite
-from side import Side
+import math
+import os
+
+import pygame
 from pygame.math import Vector2
 
-import settings
-import pygame
-import colors
-import os
-import math
 import asset_loader
+import colors
 import constants
+import settings
+
+from side import Side
+from sprite import Sprite
 
 
 class Renderer:
