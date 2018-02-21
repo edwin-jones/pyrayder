@@ -1,11 +1,11 @@
 """This module contains settings and config for the main game"""
 
 import math
-import colors
-import constants
 
 from pygame.math import Vector2
 
+import colors
+import constants
 
 TARGET_FPS = 30
 

@@ -1,6 +1,6 @@
-"""This type handles sprite information and logic"""
+"""This module contains a type to store sprite information"""
 
-
+"""This class stores sprite information"""
 class Sprite:
     def __init__(self, sprite_index, map_position, distance_from_player):
         self.sprite_index = sprite_index

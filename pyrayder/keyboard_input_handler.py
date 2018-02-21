@@ -1,7 +1,7 @@
 """This module contains the keyboard input handler type"""
 
-import pygame
 import math
+import pygame
 import settings
 
 
@@ -9,7 +9,7 @@ class KeyboardInputHandler:
     """A basic keyboard input handler class"""
 
     def handle_input(self, player):
-        """This function handles control input for this program. Returns false if exit button pressed"""
+        """This function handles control input for this program. Returns false if exit button is pressed"""
 
         for event in pygame.event.get():
             # quit if user presses exit
