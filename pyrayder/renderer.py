@@ -105,7 +105,7 @@ class Renderer:
         self.SCREEN.blit(scaled, scale_rect)
 
 
-    def _get_texture_slice(self, ray_direction, wall_x_percentage_across, texture, side):
+    def _get_wall_texture_slice(self, ray_direction, wall_x_percentage_across, texture, side):
         # wall x will be somewhere between 0 and 1 (eg, 25% across will be 0.25)
         # figure out how many pixels across the texture to be in x
         # we cast to an int to floor the value as we cannot start drawing at a non integral
@@ -301,7 +301,7 @@ class Renderer:
             # it's too expensive to set each pixel directly so we
             # map the line we want from the texture and draw that directly
             # to the screens surface.
-            texture_slice = self._get_texture_slice(
+            texture_slice = self._get_wall_texture_slice(
                 ray_direction, wall_x_across_percentage, texture, side)
             self._draw_wall_line(
                 x, draw_start, line_height, texture_slice, side)
@@ -358,6 +358,56 @@ class Renderer:
                     self.SCREEN.blit(slice, sprite_image_location)
 
 
+    def _get_sprite_distance_from_player(self, player, sprite):
+
+        sprite_pos = sprite.map_position
+
+        distance_vector = sprite_pos - player.position
+
+        distance = distance_vector.length()
+
+        return distance
+
+
+    def _get_sprite_size_based_on_distance_from_player(self, distance):
+
+        sprite_size = int(settings.SCREEN_HEIGHT /
+                            self._avoid_zero(distance))
+
+        return sprite_size
+
+
+    def _get_sprite_screen_x_position(self, player, sprite):
+            
+        sprite_pos = sprite.map_position
+
+        distance_vector = sprite_pos - player.position
+
+        distance = distance_vector.length()
+
+        player_rotation = player.get_rotation()
+
+        # Find angle between player and sprite
+        # we do this by finding the angle between the sprite and player position,
+        # THEN subtracting the player's current rotation from that.
+        angle_between_sprite_and_player = math.atan2(
+            distance_vector.y, distance_vector.x) - player_rotation
+        
+        #calculate what angle one column of pixels on screen represents
+        radians_per_stripe = settings.FOV / settings.SCREEN_WIDTH
+
+        # find the sprite horizontal center by converting the angle into a distance in pixels from the center of screen.
+        angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
+        sprite_x_center = settings.HALF_SCREEN_WIDTH - angle_between_sprite_and_player_in_pixels
+
+        sprite_size = self._get_sprite_size_based_on_distance_from_player(distance)
+
+        #find the x position of the leftmost part of the sprite.
+        sprite_leftmost_col_x = sprite_x_center - (sprite_size / 2)
+
+        return sprite_leftmost_col_x
+
+
     def _draw_sprites(self, player):
 
         # find all sprites on the map!
@@ -371,32 +421,9 @@ class Renderer:
             index = sprite.sprite_index - 11
             sprite_texture = self.SPRITE_TEXTURES[index]
 
-            sprite_pos = sprite.map_position
-
-            distance_vector = sprite_pos - player.position
-
-            distance = distance_vector.length()
-
-            player_rotation = player.get_rotation()
-
-            # Find angle between player and sprite
-            # we do this by finding the angle between the sprite and player position,
-            # THEN subtracting the player's current rotation from that.
-            angle_between_sprite_and_player = math.atan2(
-                distance_vector.y, distance_vector.x) - player_rotation
-            
-            #calculate what angle one column of pixels on screen represents
-            radians_per_stripe = settings.FOV / settings.SCREEN_WIDTH
-
-            # find the sprite horizontal center by converting the angle into a distance in pixels from the center of screen.
-            angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
-            sprite_x_center = settings.HALF_SCREEN_WIDTH - angle_between_sprite_and_player_in_pixels
-
-            sprite_size = int(settings.SCREEN_HEIGHT /
-                              self._avoid_zero(distance))
-
-            #find the x position of the leftmost part of the sprite.
-            sprite_leftmost_col_x = sprite_x_center - (sprite_size / 2)
+            sprite_distance = self._get_sprite_distance_from_player(player, sprite)
+            sprite_size = self._get_sprite_size_based_on_distance_from_player(sprite_distance)
+            sprite_screen_x_position = self._get_sprite_screen_x_position(player, sprite)
 
             sprite_draw_start_y = settings.HALF_SCREEN_HEIGHT - \
                 (sprite_size / 2)
@@ -408,8 +435,8 @@ class Renderer:
             sprite_texture = pygame.transform.scale(
                 sprite_texture, (sprite_size, sprite_size))
 
-            sprite_draw_start = Vector2(sprite_leftmost_col_x, sprite_draw_start_y)
-            self._draw_sprite_columns(distance, sprite_draw_start, sprite_texture)
+            sprite_draw_start = Vector2(sprite_screen_x_position, sprite_draw_start_y)
+            self._draw_sprite_columns(sprite_distance, sprite_draw_start, sprite_texture)
 
 
     def _draw_sky(self, player):
