@@ -14,10 +14,6 @@ from side import Side
 class Game:
     """primary game engine"""
 
-    """To rotate a vector, multiply it with the rotation matrix
-    [ cos(a) -sin(a) ]
-    [ sin(a)  cos(a) ]"""
-
     def __init__(self, renderer, player, input_handler):
         self._renderer = renderer
         self._player = player

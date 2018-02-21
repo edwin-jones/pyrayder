@@ -1,4 +1,4 @@
-"""This module contains settings and config for the main game"""
+"""This module contains settings and configuration data for the main game"""
 
 import math
 
