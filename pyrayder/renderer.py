@@ -182,7 +182,8 @@ class Renderer:
             perceptual_wall_distance = 0
 
             # what direction to step in x or y-direction (either +1 or -1)
-            step_x = -1 if ray_direction.x < 0 else 1
+            step = Vector2()
+            step.x = -1 if ray_direction.x < 0 else 1
             step_y = -1 if ray_direction.y < 0 else 1
 
             # subtract current map square x cord from the total ray x to get the difference/distance in x from the ray origin to the left wall,
@@ -214,7 +215,7 @@ class Renderer:
                     distance_to_side.x += distance_delta.x
 
                     # increase the mapX index by 1/-1 depending on direction.
-                    map_pos.x += step_x
+                    map_pos.x += step.x
 
                     # we are moving in x, so the current side to check is the left or right side.
                     side = Side.LeftOrRight
@@ -240,7 +241,7 @@ class Renderer:
                 # this difference is how far the ray has travelled in x before hitting a side wall.
                 distance_in_x = map_pos.x - ray_origin.x
                 # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
-                one_or_zero = (1 - step_x) / 2
+                one_or_zero = (1 - step.x) / 2
                 perceptual_wall_distance = (
                     distance_in_x + one_or_zero) / ray_direction.x
 
