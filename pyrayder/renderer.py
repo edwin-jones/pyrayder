@@ -133,6 +133,7 @@ class Renderer:
 
         return image_slice
 
+
     def _draw_walls(self, player):
 
         for x in range(0, settings.SCREEN_WIDTH):
@@ -150,8 +151,9 @@ class Renderer:
             ray_direction = player.direction + player.camera_plane * camera_x
 
             # which box of the map we're in
-            map_x = int(ray_origin.x)
-            map_y = int(ray_origin.y)
+            map_pos = Vector2()
+            map_pos.x = int(ray_origin.x)
+            map_pos.y = int(ray_origin.y)
 
             # length of ray from current position to next x or y-side
             distance_to_side = Vector2()
@@ -190,9 +192,9 @@ class Renderer:
             # as if we are moving right the  map x + 1 will be the greater value and we want an absolute/non negative value for the difference.
             # this is the same as the ratio of how far the ray position is across the next map grid square in x, 0 = 0% and 1 = 100%.
             x_ratio = (
-                ray_origin.x - map_x) if ray_direction.x < 0 else (map_x + 1 - ray_origin.x)
+                ray_origin.x - map_pos.x) if ray_direction.x < 0 else (map_pos.x + 1 - ray_origin.x)
             y_ratio = (
-                ray_origin.y - map_y) if ray_direction.y < 0 else (map_y + 1 - ray_origin.y)
+                ray_origin.y - map_pos.y) if ray_direction.y < 0 else (map_pos.y + 1 - ray_origin.y)
 
             # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
             distance_to_side.x = distance_delta.x * x_ratio
@@ -212,7 +214,7 @@ class Renderer:
                     distance_to_side.x += distance_delta.x
 
                     # increase the mapX index by 1/-1 depending on direction.
-                    map_x += step_x
+                    map_pos.x += step_x
 
                     # we are moving in x, so the current side to check is the left or right side.
                     side = Side.LeftOrRight
@@ -223,20 +225,20 @@ class Renderer:
                     distance_to_side.y += distance_delta.y
 
                     # increase the mapY index by 1/-1 depending on direction.
-                    map_y += step_y
+                    map_pos.y += step_y
 
                     # we are moving in y, so the current side to check is the top or bottom side.
                     side = Side.TopOrBottom
 
                 # Check if ray has hit a wall
-                map_tile = settings.MAP[map_x][map_y]
+                map_tile = settings.MAP[int(map_pos.x)][int(map_pos.y)]
                 if map_tile > 0 and map_tile < 10:
                     hit = True
 
             # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
             if side == Side.LeftOrRight:
                 # this difference is how far the ray has travelled in x before hitting a side wall.
-                distance_in_x = map_x - ray_origin.x
+                distance_in_x = map_pos.x - ray_origin.x
                 # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
                 one_or_zero = (1 - step_x) / 2
                 perceptual_wall_distance = (
@@ -244,7 +246,7 @@ class Renderer:
 
             else:
                 # this difference is how far the ray has travelled in y before hitting a wall.
-                distance_in_y = map_y - ray_origin.y
+                distance_in_y = map_pos.y - ray_origin.y
                 # if step = 1/positive y/up, make this 0. if step = -1/negative y/down make it 1.
                 one_or_zero = (1 - step_y) / 2
                 perceptual_wall_distance = (
@@ -273,7 +275,7 @@ class Renderer:
             draw_end = min(draw_end, settings.SCREEN_HEIGHT)
 
             # get texture to use. -1 so we can start at index 0 of texture array
-            texture_index = settings.MAP[map_x][map_y] - 1
+            texture_index = settings.MAP[int(map_pos.x)][int(map_pos.y)] - 1
             texture_index = max(0, texture_index)
             texture = self.WALL_TEXTURES[texture_index]
 
