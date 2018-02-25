@@ -133,7 +133,6 @@ class Renderer:
 
         return image_slice
 
-
     def _draw_walls(self, player):
 
         for x in range(0, settings.SCREEN_WIDTH):
@@ -174,8 +173,9 @@ class Renderer:
             # a*a + b*b = c*c OR
             # x*x + y*y = length * length SO
             # length = sqrt(x*x + y*y)
-            distance_delta_x = scaled_x.length()
-            distance_delta_y = scaled_y.length()
+            distance_delta = Vector2()
+            distance_delta.x = scaled_x.length()
+            distance_delta.y = scaled_y.length()
 
             perceptual_wall_distance = 0
 
@@ -195,8 +195,8 @@ class Renderer:
                 ray_origin.y - map_y) if ray_direction.y < 0 else (map_y + 1 - ray_origin.y)
 
             # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
-            distance_to_side.x = distance_delta_x * x_ratio
-            distance_to_side.y = distance_delta_y * y_ratio
+            distance_to_side.x = distance_delta.x * x_ratio
+            distance_to_side.y = distance_delta.y * y_ratio
 
             hit = False  # was there a wall hit?
             side = Side.LeftOrRight  # was a NS or a EW wall hit?
@@ -209,7 +209,7 @@ class Renderer:
 
                     # increase the distance to side x by 1 map unit in x on the direction of this vector.
                     # This means we will go from touching the next left/right side wall the the wall 1 unit after that.
-                    distance_to_side.x += distance_delta_x
+                    distance_to_side.x += distance_delta.x
 
                     # increase the mapX index by 1/-1 depending on direction.
                     map_x += step_x
@@ -220,7 +220,7 @@ class Renderer:
                 else:
                     # increase the distance to side x by 1 map unit in y on the direction of this vector.
                     # This means we will go from touching the next top/bottom side wall the the wall 1 unit after that.
-                    distance_to_side.y += distance_delta_y
+                    distance_to_side.y += distance_delta.y
 
                     # increase the mapY index by 1/-1 depending on direction.
                     map_y += step_y
