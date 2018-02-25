@@ -11,6 +11,7 @@ import colors
 import constants
 import settings
 
+from plotter import Plotter
 from side import Side
 from sprite import Sprite
 
@@ -19,6 +20,7 @@ class Renderer:
 
     def __init__(self):
         self.SCREEN = pygame.display.set_mode(settings.SCREEN_SIZE)
+        self.plotter = Plotter()
 
         current_directory = os.path.dirname(os.path.realpath(__file__))
         wall_texture_folder_path = os.path.join(
@@ -211,67 +213,8 @@ class Renderer:
 
         # we only want a measure of how far across the wall we have hit as a
         # percentage, so we use the modulo operator to get rid of
-        # the whole part of the number. This would make 10.77 into 0.77.
+        # the whole part of the number. This would make 10.77 into 0.77
         return distance_ray_has_travelled_in_one_axis % 1
-
-
-    def _get_ray_direction(self, x, player):
-
-        # what percentage of the screen with is the current x value.
-        x_ratio = x / settings.SCREEN_WIDTH
-
-        # x-coordinate along camera plane, from -1 through 0 and on to 1
-        camera_x = (2 * x_ratio) - 1
-
-        # The current ray is the sum of the player direction and the x-coordinate along camera plane
-        return player.direction + player.camera_plane * camera_x
-
-
-    def _get_distance_delta(self, ray_direction):
-        # length of ray from one x or y-side to next x or y-side
-        # see https://gamedev.stackexchange.com/q/45013 for a better explanation.
-
-        # calculate how the ratios of 1 to the x and y components
-        # that is what number do you need to multiply x or y by to turn them into 1.
-        x_ratio = 1 / self._avoid_zero(ray_direction.x)
-        y_ratio = 1 / self._avoid_zero(ray_direction.y)
-
-        # create vectors for where x/y has length 1 using these multipliers.
-        scaled_x = ray_direction * x_ratio
-        scaled_y = ray_direction * y_ratio
-
-        # the length of these vectors represent how far the ray has to travel to move one unit in x or one unit in y.
-        # Remember, we can get the length of a vector with the Pythagorean theorem.
-        # a*a + b*b = c*c OR
-        # x*x + y*y = length * length SO
-        # length = sqrt(x*x + y*y)
-        distance_delta = Vector2()
-        distance_delta.x = scaled_x.length()
-        distance_delta.y = scaled_y.length()
-
-        return distance_delta
-
-
-    def _get_distance_to_side(self, player, map_pos, ray_direction, distance_delta):
-        # get length of ray from current position to next x or y-side
-
-        # subtract current map square x cord from the total ray x to get the difference/distance in x from the ray origin to the left wall,
-        # as if we are moving right the rayPosition.x will be the greater value and we want an absolute/non negative value for the difference.
-        # this is the same as the ratio of how far the ray position is across the map grid square in x, 0 = 0% and 1 = 100%.
-        # OR subtract ray.x from the NEXT square's X co-ordinate to get the difference/distance in x from the ray origin to the right wall,
-        # as if we are moving right the  map x + 1 will be the greater value and we want an absolute/non negative value for the difference.
-        # this is the same as the ratio of how far the ray position is across the next map grid square in x, 0 = 0% and 1 = 100%.
-        x_ratio = (
-            player.position.x - map_pos.x) if ray_direction.x < 0 else (map_pos.x + 1 - player.position.x)
-        y_ratio = (
-            player.position.y - map_pos.y) if ray_direction.y < 0 else (map_pos.y + 1 - player.position.y)
-
-        # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
-        distance_to_side = Vector2()
-        distance_to_side.x = distance_delta.x * x_ratio
-        distance_to_side.y = distance_delta.y * y_ratio
-
-        return distance_to_side   
 
 
     def _get_wall_texture_for_block(self, map_pos):
@@ -290,12 +233,12 @@ class Renderer:
             map_pos.x = int(player.position.x)
             map_pos.y = int(player.position.y)
 
-            ray_direction = self._get_ray_direction(x, player)    
+            ray_direction = self.plotter.get_ray_direction(x, player)    
 
-            distance_delta = self._get_distance_delta(ray_direction)
+            distance_delta = self.plotter.get_distance_delta(ray_direction)
 
             # length of ray from current position to next x or y-side
-            distance_to_side = self._get_distance_to_side(player, map_pos, ray_direction, distance_delta)
+            distance_to_side = self.plotter.get_distance_to_side(player.position, map_pos, ray_direction, distance_delta)
 
             # what direction to step in x or y-direction (either +1 or -1)
             step = Vector2()
