@@ -134,6 +134,64 @@ class Renderer:
         return image_slice
 
 
+    def _perform_dda(self, distance_to_side, distance_delta, step, side, map_pos):
+
+        # jump to next map square, OR in x-direction, OR in y-direction - whichever is the closest side.
+        if distance_to_side.x < distance_to_side.y:
+
+            # increase the distance to side x by 1 map unit in x on the direction of this vector.
+            # This means we will go from touching the next left/right side wall the the wall 1 unit after that.
+            distance_to_side.x += distance_delta.x
+
+            # increase the mapX index by 1/-1 depending on direction.
+            map_pos.x += step.x
+
+            # we are moving in x, so the current side to check is the left or right side.
+            side = Side.LeftOrRight
+
+        else:
+            # increase the distance to side x by 1 map unit in y on the direction of this vector.
+            # This means we will go from touching the next top/bottom side wall the the wall 1 unit after that.
+            distance_to_side.y += distance_delta.y
+
+            # increase the mapY index by 1/-1 depending on direction.
+            map_pos.y += step.y
+
+            # we are moving in y, so the current side to check is the top or bottom side.
+            side = Side.TopOrBottom
+
+        # Check if ray has hit a wall
+        map_tile = settings.MAP[int(map_pos.x)][int(map_pos.y)]
+
+        # we return two values here to get around the immutability of ints in python (an enum is basically an int!)
+        if map_tile > 0 and map_tile < 10:
+            return True, side
+        else:
+            return False, side
+
+    def _get_perceptual_wall_distance(self, side, player, map_pos, step, ray_direction):
+         # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
+        if side == Side.LeftOrRight:
+            # this difference is how far the ray has travelled in x before hitting a side wall.
+            distance_in_x = map_pos.x - player.position.x
+            # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
+            one_or_zero = (1 - step.x) / 2
+            perceptual_wall_distance = (
+                distance_in_x + one_or_zero) / ray_direction.x
+
+        else:
+            # this difference is how far the ray has travelled in y before hitting a wall.
+            distance_in_y = map_pos.y - player.position.y
+            # if step = 1/positive y/up, make this 0. if step = -1/negative y/down make it 1.
+            one_or_zero = (1 - step.y) / 2
+            perceptual_wall_distance = (
+                distance_in_y + one_or_zero) / ray_direction.y
+
+        perceptual_wall_distance = self._avoid_zero(
+            perceptual_wall_distance)
+        
+        return perceptual_wall_distance
+
     def _draw_walls(self, player):
 
         for x in range(0, settings.SCREEN_WIDTH):
@@ -201,60 +259,15 @@ class Renderer:
             distance_to_side.x = distance_delta.x * x_ratio
             distance_to_side.y = distance_delta.y * y_ratio
 
-            hit = False  # was there a wall hit?
             side = Side.LeftOrRight  # was a NS or a EW wall hit?
 
             # perform DDA
+            hit = False
             while not hit:
-
-                # jump to next map square, OR in x-direction, OR in y-direction - whichever is the closest side.
-                if distance_to_side.x < distance_to_side.y:
-
-                    # increase the distance to side x by 1 map unit in x on the direction of this vector.
-                    # This means we will go from touching the next left/right side wall the the wall 1 unit after that.
-                    distance_to_side.x += distance_delta.x
-
-                    # increase the mapX index by 1/-1 depending on direction.
-                    map_pos.x += step.x
-
-                    # we are moving in x, so the current side to check is the left or right side.
-                    side = Side.LeftOrRight
-
-                else:
-                    # increase the distance to side x by 1 map unit in y on the direction of this vector.
-                    # This means we will go from touching the next top/bottom side wall the the wall 1 unit after that.
-                    distance_to_side.y += distance_delta.y
-
-                    # increase the mapY index by 1/-1 depending on direction.
-                    map_pos.y += step.y
-
-                    # we are moving in y, so the current side to check is the top or bottom side.
-                    side = Side.TopOrBottom
-
-                # Check if ray has hit a wall
-                map_tile = settings.MAP[int(map_pos.x)][int(map_pos.y)]
-                if map_tile > 0 and map_tile < 10:
-                    hit = True
+                hit, side = self._perform_dda(distance_to_side, distance_delta, step, side, map_pos)
 
             # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
-            if side == Side.LeftOrRight:
-                # this difference is how far the ray has travelled in x before hitting a side wall.
-                distance_in_x = map_pos.x - ray_origin.x
-                # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
-                one_or_zero = (1 - step.x) / 2
-                perceptual_wall_distance = (
-                    distance_in_x + one_or_zero) / ray_direction.x
-
-            else:
-                # this difference is how far the ray has travelled in y before hitting a wall.
-                distance_in_y = map_pos.y - ray_origin.y
-                # if step = 1/positive y/up, make this 0. if step = -1/negative y/down make it 1.
-                one_or_zero = (1 - step.y) / 2
-                perceptual_wall_distance = (
-                    distance_in_y + one_or_zero) / ray_direction.y
-
-            perceptual_wall_distance = self._avoid_zero(
-                perceptual_wall_distance)
+            perceptual_wall_distance = self._get_perceptual_wall_distance(side, player, map_pos, step, ray_direction)
 
             # Calculate height of line to draw on screen
             # we bring this into screen space by calculating as distance 1 (at the same point as the camera plane) = screenheight. Distance 2 = 1/2 screenheight. Distance 0.5 = 2 * screenheight.
