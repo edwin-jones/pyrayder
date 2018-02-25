@@ -228,7 +228,6 @@ class Renderer:
 
 
     def _get_distance_delta(self, ray_direction):
-
         # length of ray from one x or y-side to next x or y-side
         # see https://gamedev.stackexchange.com/q/45013 for a better explanation.
 
@@ -252,8 +251,9 @@ class Renderer:
 
         return distance_delta
 
+
     def _get_distance_to_side(self, player, map_pos, ray_direction, distance_delta):
-        """get length of ray from current position to next x or y-side"""
+        # get length of ray from current position to next x or y-side
 
         # subtract current map square x cord from the total ray x to get the difference/distance in x from the ray origin to the left wall,
         # as if we are moving right the rayPosition.x will be the greater value and we want an absolute/non negative value for the difference.
@@ -272,6 +272,13 @@ class Renderer:
         distance_to_side.y = distance_delta.y * y_ratio
 
         return distance_to_side   
+
+
+    def _get_wall_texture_for_block(self, map_pos):
+        # get wall texture to use. -1 so we can start at index 0 of texture array
+        texture_index = settings.MAP[int(map_pos.x)][int(map_pos.y)] - 1
+        texture_index = max(0, texture_index)
+        return self.WALL_TEXTURES[texture_index]
 
 
     def _draw_walls(self, player):
@@ -308,25 +315,13 @@ class Renderer:
             # Calculate height of line to draw on screen
             # we bring this into screen space by calculating as distance 1 (at the same point as the camera plane) = screenheight. Distance 2 = 1/2 screenheight. Distance 0.5 = 2 * screenheight.
             # This makes sure the further away we are the smaller the line is and the closer the taller the line is, making sure the screen is filled by objects in the same place as the camera.
-            line_height = int(settings.SCREEN_HEIGHT /
-                              perceptual_wall_distance)
+            line_height = int(settings.SCREEN_HEIGHT / perceptual_wall_distance)
 
             # calculate lowest and highest pixel to fill in current stripe
             # a start of a line can be through of as half the line up (-y) from the center of the screen in y (screen height /2).
-            draw_start = -line_height / 2 + settings.HALF_SCREEN_HEIGHT
+            draw_start = (-line_height / 2) + settings.HALF_SCREEN_HEIGHT
 
-            # a end of a line can be through of as half the line down (+y) from the center of the screen in y (screen height /2).
-            draw_end = line_height / 2 + settings.HALF_SCREEN_HEIGHT
-
-            # clamp draw start and draw end - there is no point drawing off the top or bottom of the screen.
-            # remember, we draw from top to bottom.
-            draw_start = max(draw_start, 0)
-            draw_end = min(draw_end, settings.SCREEN_HEIGHT)
-
-            # get texture to use. -1 so we can start at index 0 of texture array
-            texture_index = settings.MAP[int(map_pos.x)][int(map_pos.y)] - 1
-            texture_index = max(0, texture_index)
-            texture = self.WALL_TEXTURES[texture_index]
+            texture = self._get_wall_texture_for_block(map_pos)
 
             wall_x_across_percentage = self._get_wall_x_across_percentage(side, player, ray_direction, perceptual_wall_distance)
 
