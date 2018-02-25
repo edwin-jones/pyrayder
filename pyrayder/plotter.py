@@ -2,6 +2,7 @@
 
 import settings
 
+from side import Side
 from pygame.math import Vector2
 
 """This type calculates distances between the player and walls/objects"""
@@ -73,3 +74,49 @@ class Plotter:
         distance_delta.y = scaled_y.length()
 
         return distance_delta
+
+
+    def get_wall_x_across_percentage(self, side, player_pos, ray_direction, perceptual_wall_distance):
+        """get where exactly a wall was hit in terms of a value between 0 and 1."""
+        distance_ray_has_travelled_in_one_axis = 0
+
+        # if we had hit a left or right side, we need to know how far in y the ray has travelled
+        # from the player.
+        if (side == Side.LeftOrRight):
+            distance_ray_has_travelled_in_one_axis = player_pos.y + \
+                (perceptual_wall_distance * ray_direction.y)
+
+        # if we have hit a top or bottom side, we need to know how far in x the ray has travelled
+        # from the player
+        else:
+            distance_ray_has_travelled_in_one_axis = player_pos.x + \
+                perceptual_wall_distance * ray_direction.x
+
+        # we only want a measure of how far across the wall we have hit as a
+        # percentage, so we use the modulo operator to get rid of
+        # the whole part of the number. This would make 10.77 into 0.77
+        return distance_ray_has_travelled_in_one_axis % 1
+
+
+    def get_perceptual_wall_distance(self, side, player, map_pos, step, ray_direction):
+        """Calculate distance projected on camera direction (oblique distance will give fisheye effect!)"""
+        if side == Side.LeftOrRight:
+            # this difference is how far the ray has travelled in x before hitting a side wall.
+            distance_in_x = map_pos.x - player.position.x
+            # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
+            one_or_zero = (1 - step.x) / 2
+            perceptual_wall_distance = (
+                distance_in_x + one_or_zero) / ray_direction.x
+
+        else:
+            # this difference is how far the ray has travelled in y before hitting a wall.
+            distance_in_y = map_pos.y - player.position.y
+            # if step = 1/positive y/up, make this 0. if step = -1/negative y/down make it 1.
+            one_or_zero = (1 - step.y) / 2
+            perceptual_wall_distance = (
+                distance_in_y + one_or_zero) / ray_direction.y
+
+        perceptual_wall_distance = self._avoid_zero(
+            perceptual_wall_distance)
+        
+        return perceptual_wall_distance

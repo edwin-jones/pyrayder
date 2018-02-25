@@ -171,51 +171,6 @@ class Renderer:
         else:
             return False, side
 
-    def _get_perceptual_wall_distance(self, side, player, map_pos, step, ray_direction):
-         # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
-        if side == Side.LeftOrRight:
-            # this difference is how far the ray has travelled in x before hitting a side wall.
-            distance_in_x = map_pos.x - player.position.x
-            # if step = 1/positive x/right, make this 0. if step = -1/negative x/left make it 1.
-            one_or_zero = (1 - step.x) / 2
-            perceptual_wall_distance = (
-                distance_in_x + one_or_zero) / ray_direction.x
-
-        else:
-            # this difference is how far the ray has travelled in y before hitting a wall.
-            distance_in_y = map_pos.y - player.position.y
-            # if step = 1/positive y/up, make this 0. if step = -1/negative y/down make it 1.
-            one_or_zero = (1 - step.y) / 2
-            perceptual_wall_distance = (
-                distance_in_y + one_or_zero) / ray_direction.y
-
-        perceptual_wall_distance = self._avoid_zero(
-            perceptual_wall_distance)
-        
-        return perceptual_wall_distance
-
-
-    def _get_wall_x_across_percentage(self, side, player, ray_direction, perceptual_wall_distance):
-        # where exactly the wall was hit in terms of a value between 0 and 1.
-        distance_ray_has_travelled_in_one_axis = 0
-
-        # if we had hit a left or right side, we need to know how far in y the ray has travelled
-        # from the player.
-        if (side == Side.LeftOrRight):
-            distance_ray_has_travelled_in_one_axis = player.position.y + \
-                (perceptual_wall_distance * ray_direction.y)
-
-        # if we have hit a top or bottom side, we need to know how far in x the ray has travelled
-        # from the player
-        else:
-            distance_ray_has_travelled_in_one_axis = player.position.x + \
-                perceptual_wall_distance * ray_direction.x
-
-        # we only want a measure of how far across the wall we have hit as a
-        # percentage, so we use the modulo operator to get rid of
-        # the whole part of the number. This would make 10.77 into 0.77
-        return distance_ray_has_travelled_in_one_axis % 1
-
 
     def _get_wall_texture_for_block(self, map_pos):
         # get wall texture to use. -1 so we can start at index 0 of texture array
@@ -253,7 +208,7 @@ class Renderer:
                 hit, side = self._perform_dda(distance_to_side, distance_delta, step, side, map_pos)
 
             # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
-            perceptual_wall_distance = self._get_perceptual_wall_distance(side, player, map_pos, step, ray_direction)
+            perceptual_wall_distance = self.plotter.get_perceptual_wall_distance(side, player, map_pos, step, ray_direction)
 
             # Calculate height of line to draw on screen
             # we bring this into screen space by calculating as distance 1 (at the same point as the camera plane) = screenheight. Distance 2 = 1/2 screenheight. Distance 0.5 = 2 * screenheight.
@@ -266,7 +221,7 @@ class Renderer:
 
             texture = self._get_wall_texture_for_block(map_pos)
 
-            wall_x_across_percentage = self._get_wall_x_across_percentage(side, player, ray_direction, perceptual_wall_distance)
+            wall_x_across_percentage = self.plotter.get_wall_x_across_percentage(side, player.position, ray_direction, perceptual_wall_distance)
 
             # get which pixel in x from the texture we want to use
             # it's too expensive to set each pixel directly so we
