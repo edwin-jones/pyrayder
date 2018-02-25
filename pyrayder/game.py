@@ -12,7 +12,7 @@ from side import Side
 
 
 class Game:
-    """primary game engine"""
+    """primary game engine class"""
 
     def __init__(self, renderer, player, input_handler):
         self._renderer = renderer

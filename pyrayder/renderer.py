@@ -17,6 +17,7 @@ from sprite import Sprite
 
 
 class Renderer:
+    """The default software renderer of the game"""
 
     def __init__(self):
         self.SCREEN = pygame.display.set_mode(settings.SCREEN_SIZE)
@@ -38,15 +39,6 @@ class Renderer:
         # init the z buffer to the size of the screen. This is faster than using append() and clear()
         self._wall_z_buffer = [None] * settings.SCREEN_WIDTH
 
-
-    def _avoid_zero(self, value):
-        """use this function to avoid zero if we risk a divide by zero expression."""
-        if value == 0:
-            return 0.000001
-        else:
-            return value
-
-
     def _darken(self, surface):
         "This method takes in a surface and drops its brightness in half"
 
@@ -59,12 +51,10 @@ class Renderer:
         # Apply the darken mask to the original surface from its origin (x:0, y:0)
         surface.blit(darkened_surface, (0, 0))
 
-
     def _draw_ui(self, player, fps):
         if(__debug__):
             start_position = Vector2(10, 5)
             self._draw_debug(player, fps, start_position)
-
 
     def _draw_debug_text(self, font, text, position):
 
@@ -72,7 +62,6 @@ class Renderer:
 
         self.SCREEN.blit(text, (position.x, position.y))
         position.y = position.y + 35
-
 
     def _draw_debug(self, player, fps, start_position):
         basicfont = pygame.font.SysFont(None, 48)
@@ -87,11 +76,9 @@ class Renderer:
         self._draw_debug_text(basicfont, player_y_text, start_position)
         self._draw_debug_text(basicfont, player_rotation_text, start_position)
 
-
     def _draw_floor(self):
         # fill screen with back buffer color and then draw the ceiling/sky.
         self.SCREEN.fill(colors.FLOOR_GRAY)
-
 
     def _draw_wall_line(self, x, start, height, image_slice, side=Side.TopOrBottom):
         # figure out the position and size of the vertical line we want to draw on screen
@@ -105,7 +92,6 @@ class Renderer:
             self._darken(scaled)
 
         self.SCREEN.blit(scaled, scale_rect)
-
 
     def _get_wall_texture_slice(self, ray_direction, wall_x_percentage_across, texture, side):
         # wall x will be somewhere between 0 and 1 (eg, 25% across will be 0.25)
@@ -134,7 +120,6 @@ class Renderer:
         image_slice = texture.subsurface(image_location)
 
         return image_slice
-
 
     def _perform_dda(self, distance_to_side, distance_delta, step, side, map_pos):
 
@@ -171,13 +156,11 @@ class Renderer:
         else:
             return False, side
 
-
     def _get_wall_texture_for_block(self, map_pos):
         # get wall texture to use. -1 so we can start at index 0 of texture array
         texture_index = settings.MAP[int(map_pos.x)][int(map_pos.y)] - 1
         texture_index = max(0, texture_index)
         return self.WALL_TEXTURES[texture_index]
-
 
     def _draw_walls(self, player):
 
@@ -213,7 +196,7 @@ class Renderer:
             # Calculate height of line to draw on screen
             # we bring this into screen space by calculating as distance 1 (at the same point as the camera plane) = screenheight. Distance 2 = 1/2 screenheight. Distance 0.5 = 2 * screenheight.
             # This makes sure the further away we are the smaller the line is and the closer the taller the line is, making sure the screen is filled by objects in the same place as the camera.
-            line_height = int(settings.SCREEN_HEIGHT / perceptual_wall_distance)
+            line_height = self.plotter.get_object_size_based_on_distance(perceptual_wall_distance)
 
             # calculate lowest and highest pixel to fill in current stripe
             # a start of a line can be through of as half the line up (-y) from the center of the screen in y (screen height /2).
@@ -235,7 +218,6 @@ class Renderer:
 
             # add this to z buffer
             self._wall_z_buffer[x] = (perceptual_wall_distance)
-
 
     def _get_sprite_positions(self, player):
         # find all sprites on the map!
@@ -260,7 +242,6 @@ class Renderer:
             key=lambda column: column.distance_from_player, reverse=True)
 
         return sprite_positions
-
 
     def _draw_sprite_columns(self, distance_from_player, sprite_draw_start, sprite_texture):
 
@@ -288,35 +269,23 @@ class Renderer:
     def _get_sprite_distance_from_player(self, player, sprite):
 
         sprite_pos = sprite.map_position
-
         distance_vector = sprite_pos - player.position
-
         distance = distance_vector.length()
 
         return distance
 
-
-    def _get_sprite_size_based_on_distance_from_player(self, distance):
-
-        sprite_size = int(settings.SCREEN_HEIGHT /
-                            self._avoid_zero(distance))
-
-        return sprite_size
-
-
     def _get_sprite_screen_x_position(self, player, sprite):
-            
-        sprite_pos = sprite.map_position
 
-        distance_vector = sprite_pos - player.position
+        #get the distance between the sprite and player
+        distance_vector = sprite.map_position - player.position
 
         distance = distance_vector.length()
-
-        player_rotation = player.get_rotation()
 
         # Find angle between player and sprite
         # we do this by finding the angle between the sprite and player position,
         # THEN subtracting the player's current rotation from that.
+        player_rotation = player.get_rotation()
+
         angle_between_sprite_and_player = math.atan2(
             distance_vector.y, distance_vector.x) - player_rotation
         
@@ -327,16 +296,14 @@ class Renderer:
         angle_between_sprite_and_player_in_pixels = (angle_between_sprite_and_player / radians_per_stripe)
         sprite_x_center = settings.HALF_SCREEN_WIDTH - angle_between_sprite_and_player_in_pixels
 
-        sprite_size = self._get_sprite_size_based_on_distance_from_player(distance)
+        sprite_size = self.plotter.get_object_size_based_on_distance(distance)
 
         #find the x position of the leftmost part of the sprite.
         sprite_leftmost_col_x = sprite_x_center - (sprite_size / 2)
 
         return sprite_leftmost_col_x
 
-
     def _draw_sprites(self, player):
-
         # find all sprites on the map!
         sprite_positions = self._get_sprite_positions(player)
 
@@ -349,7 +316,7 @@ class Renderer:
             sprite_texture = self.SPRITE_TEXTURES[index]
 
             sprite_distance = self._get_sprite_distance_from_player(player, sprite)
-            sprite_size = self._get_sprite_size_based_on_distance_from_player(sprite_distance)
+            sprite_size = self.plotter.get_object_size_based_on_distance(sprite_distance)
             sprite_screen_x_position = self._get_sprite_screen_x_position(player, sprite)
 
             sprite_draw_start_y = settings.HALF_SCREEN_HEIGHT - \
@@ -365,9 +332,7 @@ class Renderer:
             sprite_draw_start = Vector2(sprite_screen_x_position, sprite_draw_start_y)
             self._draw_sprite_columns(sprite_distance, sprite_draw_start, sprite_texture)
 
-
     def _draw_sky(self, player):
-
         # load the sky texture
         current_directory = os.path.dirname(os.path.realpath(__file__))
         sky_texture_folder_path = os.path.join(
@@ -401,7 +366,6 @@ class Renderer:
 
         #the sky texture scaled slice should be draw from the top left (x = 0, y = 0)
         self.SCREEN.blit(sky_texture_slice_scaled, (0, 0))
-
 
     def render(self, player, fps):
         """This method draws everything to the screen"""

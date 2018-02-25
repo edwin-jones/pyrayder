@@ -2,7 +2,8 @@
 
 from enum import Enum
 
-"""This enum is for marking which side of a wall has been hit"""
+
 class Side(Enum):
+    """This enum is for marking which side of a wall has been hit"""
     LeftOrRight = 0
     TopOrBottom = 1
