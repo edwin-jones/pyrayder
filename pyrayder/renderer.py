@@ -252,42 +252,48 @@ class Renderer:
 
         return distance_delta
 
+    def _get_distance_to_side(self, player, map_pos, ray_direction, distance_delta):
+        """get length of ray from current position to next x or y-side"""
+
+        # subtract current map square x cord from the total ray x to get the difference/distance in x from the ray origin to the left wall,
+        # as if we are moving right the rayPosition.x will be the greater value and we want an absolute/non negative value for the difference.
+        # this is the same as the ratio of how far the ray position is across the map grid square in x, 0 = 0% and 1 = 100%.
+        # OR subtract ray.x from the NEXT square's X co-ordinate to get the difference/distance in x from the ray origin to the right wall,
+        # as if we are moving right the  map x + 1 will be the greater value and we want an absolute/non negative value for the difference.
+        # this is the same as the ratio of how far the ray position is across the next map grid square in x, 0 = 0% and 1 = 100%.
+        x_ratio = (
+            player.position.x - map_pos.x) if ray_direction.x < 0 else (map_pos.x + 1 - player.position.x)
+        y_ratio = (
+            player.position.y - map_pos.y) if ray_direction.y < 0 else (map_pos.y + 1 - player.position.y)
+
+        # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
+        distance_to_side = Vector2()
+        distance_to_side.x = distance_delta.x * x_ratio
+        distance_to_side.y = distance_delta.y * y_ratio
+
+        return distance_to_side   
+
 
     def _draw_walls(self, player):
 
         for x in range(0, settings.SCREEN_WIDTH):
-
-            ray_direction = self._get_ray_direction(x, player)
 
             # which box of the map we're in
             map_pos = Vector2()
             map_pos.x = int(player.position.x)
             map_pos.y = int(player.position.y)
 
+            ray_direction = self._get_ray_direction(x, player)    
+
             distance_delta = self._get_distance_delta(ray_direction)
 
             # length of ray from current position to next x or y-side
-            distance_to_side = Vector2()
+            distance_to_side = self._get_distance_to_side(player, map_pos, ray_direction, distance_delta)
 
             # what direction to step in x or y-direction (either +1 or -1)
             step = Vector2()
             step.x = -1 if ray_direction.x < 0 else 1
             step.y = -1 if ray_direction.y < 0 else 1
-
-            # subtract current map square x cord from the total ray x to get the difference/distance in x from the ray origin to the left wall,
-            # as if we are moving right the rayPosition.x will be the greater value and we want an absolute/non negative value for the difference.
-            # this is the same as the ratio of how far the ray position is across the map grid square in x, 0 = 0% and 1 = 100%.
-            # OR subtract ray.x from the NEXT square's X co-ordinate to get the difference/distance in x from the ray origin to the right wall,
-            # as if we are moving right the  map x + 1 will be the greater value and we want an absolute/non negative value for the difference.
-            # this is the same as the ratio of how far the ray position is across the next map grid square in x, 0 = 0% and 1 = 100%.
-            x_ratio = (
-                player.position.x - map_pos.x) if ray_direction.x < 0 else (map_pos.x + 1 - player.position.x)
-            y_ratio = (
-                player.position.y - map_pos.y) if ray_direction.y < 0 else (map_pos.y + 1 - player.position.y)
-
-            # multiply distance_delta by this ratio to get the true distance we need to go in the direction of the ray to hit the wall.
-            distance_to_side.x = distance_delta.x * x_ratio
-            distance_to_side.y = distance_delta.y * y_ratio
 
             side = Side.LeftOrRight  # was a NS or a EW wall hit?
 
@@ -307,7 +313,6 @@ class Renderer:
 
             # calculate lowest and highest pixel to fill in current stripe
             # a start of a line can be through of as half the line up (-y) from the center of the screen in y (screen height /2).
-
             draw_start = -line_height / 2 + settings.HALF_SCREEN_HEIGHT
 
             # a end of a line can be through of as half the line down (+y) from the center of the screen in y (screen height /2).
