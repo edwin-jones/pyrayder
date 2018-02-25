@@ -192,6 +192,29 @@ class Renderer:
         
         return perceptual_wall_distance
 
+
+    def _get_wall_x_across_percentage(self, side, player, ray_direction, perceptual_wall_distance):
+        # where exactly the wall was hit in terms of a value between 0 and 1.
+        distance_ray_has_travelled_in_one_axis = 0
+
+        # if we had hit a left or right side, we need to know how far in y the ray has travelled
+        # from the player.
+        if (side == Side.LeftOrRight):
+            distance_ray_has_travelled_in_one_axis = player.position.y + \
+                (perceptual_wall_distance * ray_direction.y)
+
+        # if we have hit a top or bottom side, we need to know how far in x the ray has travelled
+        # from the player
+        else:
+            distance_ray_has_travelled_in_one_axis = player.position.x + \
+                perceptual_wall_distance * ray_direction.x
+
+        # we only want a measure of how far across the wall we have hit as a
+        # percentage, so we use the modulo operator to get rid of
+        # the whole part of the number. This would make 10.77 into 0.77.
+        return distance_ray_has_travelled_in_one_axis % 1
+
+
     def _draw_walls(self, player):
 
         for x in range(0, settings.SCREEN_WIDTH):
@@ -236,8 +259,6 @@ class Renderer:
             distance_delta = Vector2()
             distance_delta.x = scaled_x.length()
             distance_delta.y = scaled_y.length()
-
-            perceptual_wall_distance = 0
 
             # what direction to step in x or y-direction (either +1 or -1)
             step = Vector2()
@@ -293,25 +314,7 @@ class Renderer:
             texture_index = max(0, texture_index)
             texture = self.WALL_TEXTURES[texture_index]
 
-            # where exactly the wall was hit in terms of a value between 0 and 1.
-            distance_ray_has_travelled_in_one_axis = 0
-
-            # if we had hit a left or right side, we need to know how far in y the ray has travelled
-            # from the player.
-            if (side == Side.LeftOrRight):
-                distance_ray_has_travelled_in_one_axis = player.position.y + \
-                    (perceptual_wall_distance * ray_direction.y)
-
-            # if we have hit a top or bottom side, we need to know how far in x the ray has travelled
-            # from the player
-            else:
-                distance_ray_has_travelled_in_one_axis = player.position.x + \
-                    perceptual_wall_distance * ray_direction.x
-
-            # we only want a measure of how far across the wall we have hit as a
-            # percentage, so we use the modulo operator to get rid of
-            # the whole part of the number. This would make 10.77 into 0.77.
-            wall_x_across_percentage = distance_ray_has_travelled_in_one_axis % 1
+            wall_x_across_percentage = self._get_wall_x_across_percentage(side, player, ray_direction, perceptual_wall_distance)
 
             # get which pixel in x from the texture we want to use
             # it's too expensive to set each pixel directly so we
@@ -319,6 +322,7 @@ class Renderer:
             # to the screens surface.
             texture_slice = self._get_wall_texture_slice(
                 ray_direction, wall_x_across_percentage, texture, side)
+
             self._draw_wall_line(
                 x, draw_start, line_height, texture_slice, side)
 
