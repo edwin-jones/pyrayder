@@ -1,3 +1,17 @@
+__pycache__/
+*.py[cod]
+.vscode/
+.venv/
+venv/
 
-**/*.pyc
-.vscode/*
+# Virtual environments created here and in test/
+/bin/
+/include/
+/lib/
+/lib64
+/pyvenv.cfg
+/test/bin/
+/test/include/
+/test/lib/
+/test/lib64
+/test/pyvenv.cfg

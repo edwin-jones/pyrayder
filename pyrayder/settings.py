@@ -9,7 +9,7 @@ import constants
 
 TARGET_FPS = 30
 
-# flip grid 90 left for 'real' map. +y is up, +x is right.
+# Write rows from top to bottom. +y is up, +x is right.
 # 0 nothing
 # 1-10 walls
 # 11-20 enemies
@@ -26,24 +26,32 @@ MAP = (
     (1,  1,  1,  1,  1,  1,  1,  1,  1, 1),
 )
 
-# rotate the grid 90 degrees right to fix the issue.
+# Convert rows to MAP[x][y] with the origin at the bottom left.
 # You can find out how this works here: https://stackoverflow.com/questions/8421337
 MAP = tuple(zip(*MAP[::-1]))
+
+# Wall IDs start at 1, in this order.
+WALL_TEXTURES = (
+    "eagle.png", "colorstone.png", "purplestone.png", "redbrick.png",
+    "greystone.png", "mossy.png", "wood.png", "bluestone.png",
+)
 
 SCREEN_WIDTH = 640
 SCREEN_HEIGHT = 480
 HALF_SCREEN_HEIGHT = SCREEN_HEIGHT / 2
 HALF_SCREEN_WIDTH = SCREEN_WIDTH / 2
 
-ROTATION_SPEED = 2.5  # rotation speed is defined degrees per frame
-MOVE_SPEED = 0.05  # move speed is defined as squares per frame.
+ROTATION_SPEED = 75  # degrees per second
+MOVE_SPEED = 1.5  # squares per second
 
 SCREEN_SIZE = (SCREEN_WIDTH, SCREEN_HEIGHT)
 
 PLAYER_START_POSITION = Vector2(3, 3)
 PLAYER_START_DIRECTION = Vector2(1, 0)
 
-# 66 degree fov. Length 1 would be a 90 degree fov. Camera plane must be perpendicular to player direction!
+# The camera plane must be perpendicular to the viewing direction.
+# One unit ahead, 0.66 is half the visible width, so the horizontal FOV
+# is 2 * atan(0.66 / 1) = 66.85 degrees, rounded to 67. A length of 1 gives 90 degrees.
 PLAYER_START_CAMERA_PLANE = Vector2(0, -0.66)
 
 # store the FOV 

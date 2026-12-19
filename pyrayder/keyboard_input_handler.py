@@ -1,69 +1,33 @@
-"""This module contains the keyboard input handler type"""
+"""Translate keyboard input into movement and rotation."""
 
-import math
 import pygame
+
 import settings
 
 
 class KeyboardInputHandler:
-    """A basic keyboard input handler class"""
+    """Handle quit requests and translate held keys into player controls."""
 
-    def handle_input(self, player):
-        """This function handles control input for this program. Returns false if exit button is pressed"""
-
+    def handle_input(self, player, world, seconds):
+        """Apply one frame of input and return False on Escape or window close."""
         for event in pygame.event.get():
-            # quit if user presses exit
             if event.type == pygame.QUIT:
                 return False
 
         pressed = pygame.key.get_pressed()
-
         if pressed[pygame.K_ESCAPE]:
             return False
 
-        # handle movement
+        # Each pressed key counts as 1, so opposite keys cancel each other out.
+        forward = pressed[pygame.K_UP] - pressed[pygame.K_DOWN]
+        sideways = pressed[pygame.K_d] - pressed[pygame.K_a]
+        turn = pressed[pygame.K_LEFT] - pressed[pygame.K_RIGHT]
 
-            #forward and backward
-        if pressed[pygame.K_UP]:
-
-            # very basic collision checking by figuring out where will be IF we move forward
-            # and checking to see if that position is inside a map square with something in it we don't want to walk through.
-            # We have to cut out the decimal part of the result with math.floor because the 2D map array is accessed by integer/whole number index.
-            new_position = player.position + player.direction
-            x = math.floor(new_position.x)
-            y = math.floor(new_position.y)
-
-            if settings.MAP[x][y] < 1:
-                player.position += player.direction * settings.MOVE_SPEED
-
-        if pressed[pygame.K_DOWN]:
-
-            # same basic collision check as above, just in reverse because we are trying to move backwards.
-            new_position = player.position - player.direction
-            x = math.floor(new_position.x)
-            y = math.floor(new_position.y)
-
-            if settings.MAP[x][y] < 1:
-                player.position -= player.direction * settings.MOVE_SPEED
-
-        # strafe left and right
-        if pressed[pygame.K_a]:
-            player.position -= player.camera_plane * settings.MOVE_SPEED
-
-        if pressed[pygame.K_d]:
-            player.position += player.camera_plane * settings.MOVE_SPEED
-
-        # rotate left and right
-        # note, to rotate a vector a by an angle to become vector r(a):
-        # j+k = a so r(j) + r(k) = r(a)
-        # The vectors (a.x, 0) and (0, a.y) meet the criteria so if we rotate then sum them, we get r(a).
-        # It is easy to rotate a vector with one zero axis around the origin (0,0) with SOHCAH(toa) as the sine/cosine are the new elements in a unit circle.
-        # See http://mathworld.wolfram.com/images/eps-gif/RotationMatrixAxes_1000.gif for more a better explanation for the rotating the vector (1,1)
-
-        if pressed[pygame.K_LEFT]:
-            player.rotate(settings.ROTATION_SPEED)
-
-        if pressed[pygame.K_RIGHT]:
-            player.rotate(-settings.ROTATION_SPEED)
-
+        # Speeds are per second. Scale by elapsed time so a higher frame
+        # rate gives smaller steps and the same overall speed.
+        if forward or sideways:
+            distance = settings.MOVE_SPEED * seconds
+            player.move(world, forward * distance, sideways * distance)
+        if turn:
+            player.rotate(turn * settings.ROTATION_SPEED * seconds)
         return True

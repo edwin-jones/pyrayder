@@ -1,6 +1,5 @@
 """This module defines the renderer object and related methods"""
 
-import math
 import os
 
 import pygame
@@ -8,10 +7,8 @@ from pygame.math import Vector2
 
 import asset_loader
 import colors
-import constants
 import settings
 
-from plotter import Plotter
 from side import Side
 from sprite import Sprite
 
@@ -19,9 +16,9 @@ from sprite import Sprite
 class Renderer:
     """The default software renderer of the game"""
 
-    def __init__(self):
+    def __init__(self, world):
         self.SCREEN = pygame.display.set_mode(settings.SCREEN_SIZE)
-        self.plotter = Plotter()
+        self.world = world
 
         current_directory = os.path.dirname(os.path.realpath(__file__))
         wall_texture_folder_path = os.path.join(
@@ -31,10 +28,13 @@ class Renderer:
             current_directory, "assets/textures/objects")
 
         self.WALL_TEXTURES = asset_loader.get_textures(
-            wall_texture_folder_path)
+            wall_texture_folder_path, settings.WALL_TEXTURES)
 
         self.SPRITE_TEXTURES = asset_loader.get_textures(
             sprite_texture_folder_path)
+
+        self.sky_texture = pygame.image.load(
+            os.path.join(current_directory, "assets/textures/skies/sky1.png"))
 
         # init the z buffer to the size of the screen. This is faster than using append() and clear()
         self._wall_z_buffer = [None] * settings.SCREEN_WIDTH
@@ -121,115 +121,46 @@ class Renderer:
 
         return image_slice
 
-    def _perform_dda(self, distance_to_side, distance_delta, step, side, map_pos):
-
-        # jump to next map square, OR in x-direction, OR in y-direction - whichever is the closest side.
-        if distance_to_side.x < distance_to_side.y:
-
-            # increase the distance to side x by 1 map unit in x on the direction of this vector.
-            # This means we will go from touching the next left/right side wall the the wall 1 unit after that.
-            distance_to_side.x += distance_delta.x
-
-            # increase the mapX index by 1/-1 depending on direction.
-            map_pos.x += step.x
-
-            # we are moving in x, so the current side to check is the left or right side.
-            side = Side.LeftOrRight
-
-        else:
-            # increase the distance to side x by 1 map unit in y on the direction of this vector.
-            # This means we will go from touching the next top/bottom side wall the the wall 1 unit after that.
-            distance_to_side.y += distance_delta.y
-
-            # increase the mapY index by 1/-1 depending on direction.
-            map_pos.y += step.y
-
-            # we are moving in y, so the current side to check is the top or bottom side.
-            side = Side.TopOrBottom
-
-        # Check if ray has hit a wall
-        map_tile = settings.MAP[int(map_pos.x)][int(map_pos.y)]
-
-        # we return two values here to get around the immutability of ints in python (an enum is basically an int!)
-        if map_tile > 0 and map_tile < 10:
-            return True, side
-        else:
-            return False, side
-
-    def _get_wall_texture_for_block(self, map_pos):
-        # get wall texture to use. -1 so we can start at index 0 of texture array
-        texture_index = settings.MAP[int(map_pos.x)][int(map_pos.y)] - 1
-        texture_index = max(0, texture_index)
-        return self.WALL_TEXTURES[texture_index]
-
     def _draw_walls(self, player):
+        """Cast one ray per screen column and draw the nearest wall."""
+        for x in range(settings.SCREEN_WIDTH):
+            # Convert the pixel column to a position on the camera plane.
+            camera_x = 2 * x / settings.SCREEN_WIDTH - 1
+            direction = player.ray_direction(camera_x)
+            hit = self.world.cast(player.position, direction)
+            if hit is None:
+                self._wall_z_buffer[x] = float("inf")
+                continue
 
-        for x in range(0, settings.SCREEN_WIDTH):
+            # Store the depth so a sprite can be hidden behind just the
+            # columns where a wall is closer to the player.
+            self._wall_z_buffer[x] = hit.distance
+            # Use forward depth to avoid fisheye distortion. A wall one
+            # unit ahead fills the screen, two units ahead fills half.
+            # Clamp very close hits to limit the size of the scaled strip.
+            height = max(1, int(settings.SCREEN_HEIGHT / max(hit.distance, 0.01)))
+            # Centre each strip on the horizon because the camera is
+            # halfway between the floor and the top of the wall.
+            top = (settings.SCREEN_HEIGHT - height) / 2
 
-            # which box of the map we're in
-            map_pos = Vector2()
-            map_pos.x = int(player.position.x)
-            map_pos.y = int(player.position.y)
-
-            ray_direction = self.plotter.get_ray_direction(x, player)    
-
-            distance_delta = self.plotter.get_distance_delta(ray_direction)
-
-            # length of ray from current position to next x or y-side
-            distance_to_side = self.plotter.get_distance_to_side(player.position, map_pos, ray_direction, distance_delta)
-
-            # what direction to step in x or y-direction (either +1 or -1)
-            step = Vector2()
-            step.x = -1 if ray_direction.x < 0 else 1
-            step.y = -1 if ray_direction.y < 0 else 1
-
-            side = Side.LeftOrRight  # was a NS or a EW wall hit?
-
-            # perform DDA
-            hit = False
-            while not hit:
-                hit, side = self._perform_dda(distance_to_side, distance_delta, step, side, map_pos)
-
-            # Calculate distance projected on camera direction (oblique distance will give fisheye effect!)
-            perceptual_wall_distance = self.plotter.get_perceptual_wall_distance(side, player, map_pos, step, ray_direction)
-
-            # Calculate height of line to draw on screen
-            # we bring this into screen space by calculating as distance 1 (at the same point as the camera plane) = screenheight. Distance 2 = 1/2 screenheight. Distance 0.5 = 2 * screenheight.
-            # This makes sure the further away we are the smaller the line is and the closer the taller the line is, making sure the screen is filled by objects in the same place as the camera.
-            line_height = self.plotter.get_object_size_based_on_distance(perceptual_wall_distance)
-
-            # calculate lowest and highest pixel to fill in current stripe
-            # a start of a line can be through of as half the line up (-y) from the center of the screen in y (screen height /2).
-            draw_start = (-line_height / 2) + settings.HALF_SCREEN_HEIGHT
-
-            texture = self._get_wall_texture_for_block(map_pos)
-
-            wall_x_across_percentage = self.plotter.get_wall_x_across_percentage(side, player.position, ray_direction, perceptual_wall_distance)
-
-            # get which pixel in x from the texture we want to use
-            # it's too expensive to set each pixel directly so we
-            # map the line we want from the texture and draw that directly
-            # to the screens surface.
-            texture_slice = self._get_wall_texture_slice(
-                ray_direction, wall_x_across_percentage, texture, side)
-
-            self._draw_wall_line(
-                x, draw_start, line_height, texture_slice, side)
-
-            # add this to z buffer
-            self._wall_z_buffer[x] = (perceptual_wall_distance)
+            # Tile IDs start at 1 because 0 means empty space. Scale one
+            # texture column at a time to avoid drawing pixels in Python.
+            texture = self.WALL_TEXTURES[hit.tile - 1]
+            strip = self._get_wall_texture_slice(
+                direction, hit.texture_u, texture, hit.side)
+            self._draw_wall_line(x, top, height, strip, hit.side)
 
     def _get_sprite_positions(self, player):
         # find all sprites on the map!
         sprite_positions = []
 
-        for column in range(len(settings.MAP)):
+        for column in range(len(self.world.tiles)):
 
-            for y in range(len(settings.MAP[column])):
+            for y in range(len(self.world.tiles[column])):
 
-                value = settings.MAP[column][y]
+                value = self.world.tiles[column][y]
                 
-                if value > 10 and value < 20:  # ignore non sprite objects
+                if 11 <= value <= 20:  # ignore non sprite objects
                     sprite_pos = Vector2(column + 0.5, y + 0.5)
                     distance_from_player = abs(
                         (player.position - sprite_pos).length())
@@ -266,25 +197,10 @@ class Renderer:
                     self.SCREEN.blit(slice, sprite_image_location)
 
     def _draw_sky(self, player):
-        # load the sky texture
-        current_directory = os.path.dirname(os.path.realpath(__file__))
-        sky_texture_folder_path = os.path.join(
-            current_directory, "assets/textures/skies/sky1.png")
-        sky_texture = pygame.image.load(sky_texture_folder_path)
-
-        # calculate how much of the sky texture should be on screen
-        # based on how much the current FOV
-        fov_over_circle_ratio = settings.FOV / constants.FULL_CIRCLE_IN_RADIANS
-
-        sky_texture_window_width = sky_texture.get_width() * fov_over_circle_ratio
-
-        sky_texture_window_width = sky_texture_window_width * (constants.HALF_CIRCLE_IN_RADIANS / settings.FOV)
-
-        # avoid a divide by zero
-        player_rotation_in_degrees = max(player.get_rotation_degrees(), 1)
-
-        # use degrees here to avoid a negative value (player radian rotation can be negative)
-        portion = player_rotation_in_degrees / 360
+        sky_texture = self.sky_texture
+        # Show half the panorama at a time.
+        sky_texture_window_width = sky_texture.get_width() / 2
+        portion = player.get_rotation_degrees() / 360
 
         x_start_pos = portion * sky_texture_window_width
 

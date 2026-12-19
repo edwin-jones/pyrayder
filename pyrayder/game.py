@@ -5,16 +5,15 @@
 import math
 
 import pygame
-from pygame.math import Vector2
 
 import settings
-from side import Side
 
 
 class Game:
     """primary game engine class"""
 
-    def __init__(self, renderer, player, input_handler):
+    def __init__(self, world, renderer, player, input_handler):
+        self._world = world
         self._renderer = renderer
         self._player = player
         self._input_handler = input_handler
@@ -22,19 +21,15 @@ class Game:
 
     def run(self):
         """Run the game with this method"""
-        pygame.init()
-
         clock = pygame.time.Clock()
-
-        fps = 0
 
         while self._running:
 
-            self._running = self._input_handler.handle_input(self._player)
-            self._renderer.render(self._player, fps)
-
-            # delay until next frame.
-            clock.tick(settings.TARGET_FPS)
-            fps = math.floor(clock.get_fps())
+            # Limit movement after a stall so we cannot jump through a wall.
+            seconds = min(clock.tick(settings.TARGET_FPS) / 1000, 0.1)
+            self._running = self._input_handler.handle_input(
+                self._player, self._world, seconds)
+            if self._running:
+                self._renderer.render(self._player, math.floor(clock.get_fps()))
 
         pygame.quit()
