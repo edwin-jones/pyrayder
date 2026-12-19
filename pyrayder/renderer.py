@@ -31,7 +31,15 @@ class Renderer:
             wall_texture_folder_path, settings.WALL_TEXTURES)
 
         self.SPRITE_TEXTURES = asset_loader.get_textures(
-            sprite_texture_folder_path)
+            sprite_texture_folder_path, settings.SPRITE_TEXTURES)
+
+        # The map is static, so find sprite centres once when loading it.
+        self.sprites = [
+            Sprite(tile, Vector2(x + 0.5, y + 0.5))
+            for x, column in enumerate(world.tiles)
+            for y, tile in enumerate(column)
+            if 11 <= tile <= 20
+        ]
 
         self.sky_texture = pygame.image.load(
             os.path.join(current_directory, "assets/textures/skies/sky1.png"))
@@ -150,51 +158,50 @@ class Renderer:
                 direction, hit.texture_u, texture, hit.side)
             self._draw_wall_line(x, top, height, strip, hit.side)
 
-    def _get_sprite_positions(self, player):
-        # find all sprites on the map!
-        sprite_positions = []
+    def _draw_sprites(self, player):
+        """Draw distant sprites first so nearer ones can overlap them."""
+        visible = []
+        for sprite in self.sprites:
+            projection = sprite.project(player)
+            if projection is None:
+                continue
 
-        for column in range(len(self.world.tiles)):
+            depth, camera_x = projection
+            texture = self.SPRITE_TEXTURES[sprite.sprite_index - 11]
+            # Like walls, sprites are one map unit tall. Keep the artwork's
+            # proportions and centre it on the horizon even when partly clipped.
+            height = max(1, round(settings.SCREEN_HEIGHT / depth))
+            width = max(1, round(height * texture.get_width() / texture.get_height()))
+            centre_x = round((1 + camera_x) * settings.HALF_SCREEN_WIDTH)
+            rect = pygame.Rect(0, 0, width, height)
+            rect.center = centre_x, settings.HALF_SCREEN_HEIGHT
+            if rect.colliderect(self.SCREEN.get_rect()):
+                visible.append((depth, rect, texture))
 
-            for y in range(len(self.world.tiles[column])):
+        visible.sort(key=lambda item: item[0], reverse=True)
+        for depth, rect, texture in visible:
+            self._draw_sprite_columns(depth, rect, texture)
 
-                value = self.world.tiles[column][y]
-                
-                if 11 <= value <= 20:  # ignore non sprite objects
-                    sprite_pos = Vector2(column + 0.5, y + 0.5)
-                    distance_from_player = abs(
-                        (player.position - sprite_pos).length())
-                    sprite = Sprite(
-                        value, sprite_pos, distance_from_player)
-                    sprite_positions.append(sprite)
+    def _draw_sprite_columns(self, depth, rect, texture):
+        """Clip against the screen and draw only columns in front of walls."""
+        clipped = rect.clip(self.SCREEN.get_rect())
+        scaled = None
+        x = clipped.left
+        while x < clipped.right:
+            if self._wall_z_buffer[x] <= depth:
+                x += 1
+                continue
 
-        # sort sprite positions so the ones furthest away are drawn first
-        sprite_positions.sort(
-            key=lambda column: column.distance_from_player, reverse=True)
-
-        return sprite_positions
-
-    def _draw_sprite_columns(self, distance_from_player, sprite_draw_start, sprite_texture):
-
-        current_width = sprite_texture.get_width()
-        current_height = sprite_texture.get_height()
-
-        for column in range(current_width):
-
-                # check z buffer (clamp index first)
-                x_check = int(sprite_draw_start.x + column)
-                x_check = max(x_check, 0)
-                x_check = min(x_check, settings.SCREEN_WIDTH - 1)
-                
-                if self._wall_z_buffer[x_check] > distance_from_player:
-
-                    # draw sprite vertical line
-                    location = pygame.Rect(column, 0, 1, current_height)
-                    slice = sprite_texture.subsurface(location)
-
-                    sprite_image_location = (sprite_draw_start.x + column, sprite_draw_start.y)
-
-                    self.SCREEN.blit(slice, sprite_image_location)
+            # Blit neighbouring visible columns together. A fully hidden
+            # sprite never needs to be scaled.
+            if scaled is None:
+                scaled = pygame.transform.scale(texture, rect.size)
+            start = x
+            while x < clipped.right and self._wall_z_buffer[x] > depth:
+                x += 1
+            source = pygame.Rect(start - rect.left, clipped.top - rect.top,
+                                 x - start, clipped.height)
+            self.SCREEN.blit(scaled, (start, clipped.top), source)
 
     def _draw_sky(self, player):
         sky_texture = self.sky_texture
@@ -221,6 +228,7 @@ class Renderer:
         self._draw_floor()
         self._draw_sky(player)
         self._draw_walls(player)
+        self._draw_sprites(player)
         self._draw_ui(player, fps)
 
         # Go ahead and update the screen with what we've drawn.

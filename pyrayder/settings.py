@@ -16,12 +16,12 @@ TARGET_FPS = 30
 MAP = (
     (1,  1,  1,  1,  1,  1,  1,  1,  1, 1),
     (1,  2,  0,  0,  0,  0,  0,  0,  0, 1),
-    (1,  0,  0,  0,  0,  3,  0,  0,  0, 1),
+    (1,  0,  0, 11,  0,  3,  0,  0,  0, 1),
     (1,  0,  0,  0,  0,  0,  0,  0,  0, 1),
-    (1,  0,  0,  0,  2,  3,  0,  0,  0, 1),
+    (1, 12,  0,  0,  2,  3,  0,  0,  0, 1),
     (1,  0,  0,  0,  5,  6,  0,  0,  0, 1),
-    (1,  0,  0,  0,  0,  0,  0,  0,  0, 1),
-    (1,  0,  0,  0,  0,  0,  0,  0,  4, 1),
+    (1,  0,  0,  0,  0, 12,  0,  0,  0, 1),
+    (1,  0,  0,  0,  0,  0, 11,  0,  4, 1),
     (1,  3,  3,  0,  0,  0,  0,  0,  4, 1),
     (1,  1,  1,  1,  1,  1,  1,  1,  1, 1),
 )
@@ -35,6 +35,9 @@ WALL_TEXTURES = (
     "eagle.png", "colorstone.png", "purplestone.png", "redbrick.png",
     "greystone.png", "mossy.png", "wood.png", "bluestone.png",
 )
+
+# Sprite IDs start at 11, in this order.
+SPRITE_TEXTURES = ("demon.png", "doom-guy.png")
 
 SCREEN_WIDTH = 640
 SCREEN_HEIGHT = 480

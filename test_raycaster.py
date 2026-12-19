@@ -11,6 +11,9 @@ import settings
 from player import Player
 from world import World
 from side import Side
+from sprite import Sprite
+from renderer import Renderer
+import pygame
 
 
 class RaycasterTests(unittest.TestCase):
@@ -57,3 +60,28 @@ class RaycasterTests(unittest.TestCase):
         self.player.move(self.world, 0.3, 0)
         self.player.move(self.world, 0, 0.3)
         self.assertEqual(self.player.position, Vector2(1.6, 1.4))
+
+    def test_sprite_matches_wall_ray_across_view(self):
+        for angle in (0, 179, 2):
+            self.player.rotate(angle)
+            for camera_x in (-1, -0.5, 0, 0.5, 1):
+                position = self.player.position + 3 * self.player.ray_direction(camera_x)
+                depth, projected_x = Sprite(11, position).project(self.player)
+                self.assertAlmostEqual(depth, 3)
+                self.assertAlmostEqual(projected_x, camera_x)
+
+    def test_sprite_behind_camera(self):
+        sprite = Sprite(11, self.player.position - self.player.direction)
+        self.assertIsNone(sprite.project(self.player))
+
+    def test_sprite_clipping_preserves_texture_and_wall_occlusion(self):
+        # Only the bottom right quarter of this sprite is on screen.
+        renderer = Renderer.__new__(Renderer)
+        renderer.SCREEN = pygame.Surface((2, 2))
+        renderer._wall_z_buffer = [1, 3]
+        texture = pygame.Surface((4, 4))
+        texture.fill("red")
+        texture.fill("green", (2, 2, 2, 2))
+        renderer._draw_sprite_columns(2, pygame.Rect(-2, -2, 4, 4), texture)
+        self.assertEqual(renderer.SCREEN.get_at((0, 0)), pygame.Color("black"))
+        self.assertEqual(renderer.SCREEN.get_at((1, 0)), pygame.Color("green"))
