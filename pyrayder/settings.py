@@ -7,7 +7,7 @@ from pygame.math import Vector2
 import colors
 import constants
 
-TARGET_FPS = 30
+TARGET_FPS = 60
 
 # Write rows from top to bottom. +y is up, +x is right.
 # 0 nothing
@@ -42,8 +42,10 @@ FLOOR_TEXTURE = "greystone.png"
 # Sprite IDs start at 11, in this order.
 SPRITE_TEXTURES = ("demon.png", "doom-guy.png")
 
-SCREEN_WIDTH = 640
-SCREEN_HEIGHT = 480
+# Render half as many pixels on each axis for an exact 2× scale to 1080p.
+DISPLAY_SIZE = (1920, 1080)
+SCREEN_WIDTH = 960
+SCREEN_HEIGHT = 540
 HALF_SCREEN_HEIGHT = SCREEN_HEIGHT / 2
 HALF_SCREEN_WIDTH = SCREEN_WIDTH / 2
 

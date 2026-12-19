@@ -85,3 +85,18 @@ class RaycasterTests(unittest.TestCase):
         renderer._draw_sprite_columns(2, pygame.Rect(-2, -2, 4, 4), texture)
         self.assertEqual(renderer.SCREEN.get_at((0, 0)), pygame.Color("black"))
         self.assertEqual(renderer.SCREEN.get_at((1, 0)), pygame.Color("green"))
+
+    def test_close_sprite_preserves_alpha(self):
+        renderer = Renderer.__new__(Renderer)
+        renderer.SCREEN = pygame.Surface((2, 2))
+        renderer.SCREEN.fill("blue")
+        renderer._wall_z_buffer = [3, 3]
+        texture = pygame.Surface((4, 4), pygame.SRCALPHA)
+        texture.set_at((1, 1), pygame.Color("red"))
+        renderer._draw_sprite_columns(1, pygame.Rect(-2, -2, 8, 8), texture)
+        self.assertEqual(renderer.SCREEN.get_at((0, 0)), pygame.Color("red"))
+
+        # A transparent texel stays transparent even when the sprite fills the screen.
+        renderer.SCREEN.fill("blue")
+        renderer._draw_sprite_columns(1, pygame.Rect(-4, -4, 8, 8), texture)
+        self.assertEqual(renderer.SCREEN.get_at((1, 1)), pygame.Color("blue"))
