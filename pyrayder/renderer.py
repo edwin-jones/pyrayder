@@ -44,6 +44,18 @@ class Renderer:
         self.sky_texture = pygame.image.load(
             os.path.join(current_directory, "assets/textures/skies/sky1.png"))
 
+        # Reuse an existing stone texture as the floor. Match the screen's
+        # pixel format so packed colours can be copied without conversion.
+        floor_texture = pygame.image.load(
+            os.path.join(wall_texture_folder_path, settings.FLOOR_TEXTURE)
+        ).convert(self.SCREEN)
+        self._floor_width, self._floor_height = floor_texture.get_size()
+        with pygame.PixelArray(floor_texture) as pixels:
+            self._floor_colours = [
+                [pixels[x, y] for x in range(self._floor_width)]
+                for y in range(self._floor_height)
+            ]
+
         # init the z buffer to the size of the screen. This is faster than using append() and clear()
         self._wall_z_buffer = [None] * settings.SCREEN_WIDTH
 
@@ -84,9 +96,45 @@ class Renderer:
         self._draw_debug_text(basicfont, player_y_text, start_position)
         self._draw_debug_text(basicfont, player_rotation_text, start_position)
 
-    def _draw_floor(self):
-        # fill screen with back buffer color and then draw the ceiling/sky.
-        self.SCREEN.fill(colors.FLOOR_GRAY)
+    def _draw_floor(self, player):
+        """Draw the ground plane one horizontal screen row at a time."""
+        width, height = self.SCREEN.get_size()
+        horizon = height / 2
+        left_ray = player.ray_direction(-1)
+        # Match the wall rays, which advance by 2 / width along the plane.
+        ray_step = player.camera_plane * (2 / width)
+        texture_width = self._floor_width
+        texture_height = self._floor_height
+        colours = self._floor_colours
+
+        with pygame.PixelArray(self.SCREEN) as screen_pixels:
+            for row in range(int(horizon), height):
+                pixels_below_horizon = row + 0.5 - horizon
+                if pixels_below_horizon <= 0:
+                    # The horizon ray is parallel to the floor.
+                    screen_pixels[:, row] = colors.FLOOR_GRAY
+                    continue
+
+                # Walls project to height / depth pixels. The eye is halfway
+                # up a unit wall, so its base is height / (2 * depth) below
+                # the horizon. Solve for depth to find where this row hits
+                # the floor. All columns on the row share that depth.
+                depth = horizon / pixels_below_horizon
+                floor_x = player.position.x + left_ray.x * depth
+                floor_y = player.position.y + left_ray.y * depth
+                step_x = ray_step.x * depth
+                step_y = ray_step.y * depth
+
+                # Wrap the texture once per map unit. World y points up,
+                # while rows in the texture run down.
+                row_colours = []
+                for column in range(width):
+                    world_x = floor_x + column * step_x
+                    world_y = floor_y + column * step_y
+                    texture_x = int((world_x % 1) * texture_width)
+                    texture_y = texture_height - 1 - int((world_y % 1) * texture_height)
+                    row_colours.append(colours[texture_y][texture_x])
+                screen_pixels[:, row] = row_colours
 
     def _draw_wall_line(self, x, start, height, image_slice, side=Side.TopOrBottom):
         # figure out the position and size of the vertical line we want to draw on screen
@@ -225,7 +273,7 @@ class Renderer:
 
     def render(self, player, fps):
         """This method draws everything to the screen"""
-        self._draw_floor()
+        self._draw_floor(player)
         self._draw_sky(player)
         self._draw_walls(player)
         self._draw_sprites(player)

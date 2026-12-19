@@ -36,6 +36,9 @@ WALL_TEXTURES = (
     "greystone.png", "mossy.png", "wood.png", "bluestone.png",
 )
 
+# The floor repeats this texture once per map tile.
+FLOOR_TEXTURE = "greystone.png"
+
 # Sprite IDs start at 11, in this order.
 SPRITE_TEXTURES = ("demon.png", "doom-guy.png")
 
