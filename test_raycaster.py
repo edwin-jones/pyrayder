@@ -25,7 +25,7 @@ class RaycasterTests(unittest.TestCase):
         world = World(settings.MAP)
         player = Player(settings.PLAYER_START_POSITION, settings.PLAYER_START_DIRECTION,
                         settings.PLAYER_START_CAMERA_PLANE)
-        for depth in (6, 6, 2, 2):
+        for depth in (6, 2, 2, 2):
             hit = world.cast(player.position, player.ray_direction(0))
             self.assertEqual(hit.distance, depth)
             player.rotate(90)
@@ -37,6 +37,32 @@ class RaycasterTests(unittest.TestCase):
             self.assertEqual(hit.distance, 0.5)
             self.assertEqual(hit.texture_u, 0.5)
             self.player.rotate(90)
+
+    def test_closed_door_axes_and_depth(self):
+        for tile, side in ((9, Side.TopOrBottom), (10, Side.LeftOrRight)):
+            world = World(((1, 1, 1), (1, tile, 1), (1, 1, 1)))
+            origins_and_rays = (
+                ((1.25, 0.5), (0, 1)), ((1.25, 2.5), (0, -1))
+            ) if tile == 9 else (
+                ((0.5, 1.25), (1, 0)), ((2.5, 1.25), (-1, 0))
+            )
+            for origin, direction in origins_and_rays:
+                with self.subTest(tile=tile, direction=direction):
+                    hit = world.cast(Vector2(origin), Vector2(direction))
+                    self.assertEqual((hit.tile, hit.side), (tile, side))
+                    self.assertEqual(hit.distance, 1)
+                    self.assertEqual(hit.texture_u, 0.25)
+            self.assertFalse(world.can_stand(Vector2(1.5, 1.5)))
+
+    def test_door_hit_can_have_different_side_from_tile_entry(self):
+        world = World(((0, 0, 0), (0, 10, 0), (1, 1, 1)))
+        hit = world.cast(Vector2(1.25, 0.5), Vector2(0.25, 1))
+        self.assertEqual((hit.tile, hit.side, hit.distance), (10, Side.LeftOrRight, 1))
+
+    def test_ray_that_leaves_before_door_panel_hits_wall_behind(self):
+        world = World(((0, 0, 0), (0, 10, 0), (2, 2, 2)))
+        hit = world.cast(Vector2(0.5, 1.875), Vector2(1, 0.2))
+        self.assertEqual((hit.tile, hit.distance), (2, 1.5))
 
     def test_oblique_ray_keeps_wall_depth(self):
         hit = self.world.cast(self.player.position, self.player.ray_direction(1))

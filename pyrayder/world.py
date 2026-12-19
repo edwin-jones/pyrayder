@@ -23,7 +23,7 @@ class World:
         return None
 
     def can_stand(self, position, radius=0.15):
-        """Keep all four corners of the player's footprint in empty cells."""
+        """Keep the player's footprint in empty cells, outside closed door tiles."""
         return all(
             self.tile_at(floor(position.x + dx), floor(position.y + dy)) == 0
             for dx in (-radius, radius)
@@ -31,7 +31,7 @@ class World:
         )
 
     def cast(self, origin, direction):
-        """Find the first wall along origin + distance * direction.
+        """Find the first wall or closed door along origin + distance * direction.
 
         With a unit direction, distance is the length along the ray.
         Camera rays have a forward component of one, so distance is
@@ -65,7 +65,13 @@ class World:
             tile = self.tile_at(x, y)
             if tile is None:
                 return None
-            if 1 <= tile <= 10:
+            if tile in (9, 10):
+                # The ray is in this tile from distance until the next grid
+                # crossing. A panel hit outside that interval is in another tile.
+                hit = _door_hit(tile, x, y, origin, direction, distance, min(next_x, next_y))
+                if hit is not None:
+                    return hit
+            elif 1 <= tile <= 8:
                 # On a vertical face x is fixed, so y tells us where the
                 # ray landed along the wall. On a horizontal face use x.
                 # Keeping just the fraction turns 10.77 into 77% across.
@@ -74,6 +80,30 @@ class World:
                 else:
                     across = origin.x + distance * direction.x
                 return Hit(tile, side, distance, across % 1)
+
+
+def _door_hit(tile, x, y, origin, direction, entry_depth, exit_depth):
+    """Intersect a tile's centre panel before the ray leaves that tile."""
+    # The tile ID determines the panel's orientation regardless of which
+    # tile edge the ray crossed. A ray parallel to the panel passes beside it.
+    if tile == 9:
+        if direction.y == 0:
+            return None
+        depth = (y + 0.5 - origin.y) / direction.y
+        side = Side.TopOrBottom
+        across = origin.x + depth * direction.x - x
+    else:
+        if direction.x == 0:
+            return None
+        depth = (x + 0.5 - origin.x) / direction.x
+        side = Side.LeftOrRight
+        across = origin.y + depth * direction.y - y
+
+    if entry_depth <= depth < exit_depth:
+        # Keep texture coordinates local to this tile. Wrapping handles a
+        # hit exactly on a texture boundary in the same way as a wall hit.
+        return Hit(tile, side, depth, across % 1)
+    return None
 
 
 def _axis(position, component):

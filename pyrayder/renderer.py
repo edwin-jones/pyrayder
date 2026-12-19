@@ -197,7 +197,8 @@ class Renderer:
             top = (settings.SCREEN_HEIGHT - height) / 2
 
             # Tile IDs start at 1 because 0 means empty space.
-            shaded = hit.side == Side.LeftOrRight
+            # Door panels keep their original brightness on either axis.
+            shaded = hit.tile <= 8 and hit.side == Side.LeftOrRight
             strips = self._wall_strips[hit.tile - 1][shaded]
             column = self._get_wall_texture_column(direction, hit, len(strips))
             strip = strips[column]
@@ -220,6 +221,11 @@ class Renderer:
             height = max(1, round(settings.SCREEN_HEIGHT / depth))
             width = max(1, round(height * texture.get_width() / texture.get_height()))
             centre_x = round((1 + camera_x) * settings.HALF_SCREEN_WIDTH)
+            # A sprite almost exactly beside the camera can project billions
+            # of pixels off-screen. Cull it before making a 32-bit Pygame Rect.
+            left = centre_x - width // 2
+            if left >= settings.SCREEN_WIDTH or left + width <= 0:
+                continue
             rect = pygame.Rect(0, 0, width, height)
             rect.center = centre_x, settings.HALF_SCREEN_HEIGHT
             if rect.colliderect(self.SCREEN.get_rect()):

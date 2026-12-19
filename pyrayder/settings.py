@@ -11,14 +11,17 @@ TARGET_FPS = 60
 
 # Write rows from top to bottom. +y is up, +x is right.
 # 0 nothing
-# 1-10 walls
+# 1-8 walls
+# 9 closed door at the tile's mid-y, 10 closed door at its mid-x
+# A mid-y door needs wall blocks left and right. A mid-x door needs
+# them above and below. Keep the spaces facing each panel walkable.
 # 11-20 enemies
 MAP = (
     (1,  1,  1,  1,  1,  1,  1,  1,  1, 1),
     (1,  2,  0,  0,  0,  0,  0,  0,  0, 1),
     (1,  0,  0, 11,  0,  3,  0,  0,  0, 1),
-    (1,  0,  0,  0,  0,  0,  0,  0,  0, 1),
-    (1, 12,  0,  0,  2,  3,  0,  0,  0, 1),
+    (1, 12,  0,  0,  0, 10,  0,  0,  0, 1),
+    (1,  2,  9,  2,  2,  3,  0,  0,  0, 1),
     (1,  0,  0,  0,  5,  6,  0,  0,  0, 1),
     (1,  0,  0,  0,  0, 12,  0,  0,  0, 1),
     (1,  0,  0,  0,  0,  0, 11,  0,  4, 1),
@@ -30,10 +33,11 @@ MAP = (
 # You can find out how this works here: https://stackoverflow.com/questions/8421337
 MAP = tuple(zip(*MAP[::-1]))
 
-# Wall IDs start at 1, in this order.
+# Wall and door texture IDs start at 1, in this order.
 WALL_TEXTURES = (
     "eagle.png", "colorstone.png", "purplestone.png", "redbrick.png",
     "greystone.png", "mossy.png", "wood.png", "bluestone.png",
+    "zxdoor.png", "zydoor.png",
 )
 
 # The floor repeats this texture once per map tile.
